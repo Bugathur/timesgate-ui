@@ -120,15 +120,24 @@ async function frames(id) {
 }
 async function browse(query) {
   const start = Math.max(1, Number(query.start) || 1), count = Math.min(30, Math.max(1, Number(query.count) || 12));
-  const body = { StartNum: start, EndNum: start + count - 1, FileSize: Number(query.size) || 16, FileType: Number(query.type ?? 5), FileSort: Number(query.sort) || 0, Version: 19, RefreshIndex: 0 };
-  if (query.search) { body.Keywords = String(query.search).slice(0, 200); body.KeywordsEn = body.Keywords; } else body.Classify = Number(query.category) || 0;
+  const body = { StartNum: start, EndNum: start + count - 1, FileSize: Number(query.size) || 16, FileType: Number(query.type ?? 5), FileSort: Number(query.sort) || 0, Version: 19, RefreshIndex: 0, Classify: Number(query.category) || 0 };
+  if (query.search) { body.Keywords = String(query.search).slice(0, 200); body.KeywordsEn = body.Keywords; }
   const command = query.search ? 'SearchGalleryV3' : 'GetCategoryFileListV2';
+  // Live anonymous search returned empty offset windows despite those records being
+  // present in the supported first 100-record block. Page that block locally.
+  // Beyond it, retain the cloud's normal offset request rather than invent a total.
+  const prefix = !!query.search && start <= 100;
+  if (prefix) { body.StartNum = 1; body.EndNum = 100; }
   const key = JSON.stringify([command, body, account.UserId || null]);
-  if (pages.has(key) && Date.now() - pages.get(key).at < 60000) return pages.get(key).result;
-  const response = await cloud(command, body);
-  const received = response.FileList || [];
-  const result = { items: received.filter(item => !item.HideFlag), next: received.length ? start + received.length : null, start, received: received.length, connected: !!account.Token };
-  pages.set(key, { at: Date.now(), result }); return result;
+  let response = pages.get(key);
+  if (!response || Date.now() - response.at >= 60000) {
+    response = { at: Date.now(), data: await cloud(command, body) };
+    pages.set(key, response);
+  }
+  const data = response.data;
+  const raw = (data.FileList?.length ? data.FileList : data.CategoryFileList) || [];
+  const received = prefix ? raw.slice(start - 1, start - 1 + count) : raw;
+  return { items: received.filter(item => !item.HideFlag), next: received.length ? start + received.length : null, start, received: received.length, connected: !!account.Token };
 }
 async function connect(email, password, md5) {
   const digest = md5 || crypto.createHash('md5').update(String(password || '')).digest('hex');

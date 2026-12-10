@@ -441,3 +441,5 @@ only run when needed.
 ## Divoom Gallery in this fork
 
 Browse original images and animations, import into a persistent local library, choose a GIF background for native compositions, or use imported frames through the existing plugin SDK. Includes servoom's existing binary/layer decoders inside the same container. See [Gallery and media library](docs/gallery.md).
+
+Implementation and verification status: [requirement-by-requirement acceptance matrix](docs/acceptance.md).

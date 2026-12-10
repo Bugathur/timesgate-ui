@@ -1,6 +1,6 @@
 (() => {
   const p = TG.plugin('gallery'), el = name => p.el('#gallery-' + name);
-  let starts = [1], cursor = 0, next = null, serial = 0;
+  let starts = [1], cursor = 0, next = null, serial = 0, browseSerial = 0;
   const info = text => { el('status').textContent = text; };
   const action = fn => async () => { try { await fn(); } catch (error) { info(error.message); } };
   const button = (text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = action(async () => { b.disabled = true; try { await fn(); } finally { b.disabled = false; } }); return b; };
@@ -22,7 +22,10 @@
     const image = document.createElement('div'); image.className = 'gallery-preview'; image.style.minHeight = '128px'; image.textContent = 'Loading original preview…';
     const description = document.createElement('p'); description.className = 'gallery-description hint';
     const downloads = document.createElement('div'); downloads.className = 'gallery-downloads';
-    const controls = document.createElement('div'); controls.className = 'row'; c.append(title, author, image, description, downloads, controls); return c;
+    const controls = document.createElement('div'); controls.className = 'row';
+    const metadataDetails = document.createElement('details'), summary = document.createElement('summary'), raw = document.createElement('pre');
+    summary.textContent = 'Resource details and source'; raw.textContent = JSON.stringify(metadata, null, 2); raw.style.cssText = 'max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px';
+    metadataDetails.append(summary, raw); c.append(title, author, image, description, downloads, controls, metadataDetails); return c;
   }
   function renderMetadata(items) {
     const request = ++serial; el('results').replaceChildren();
@@ -36,10 +39,11 @@
     }
   }
   async function browse(reset = false) {
+    const request = ++browseSerial;
     if (reset) { starts = [1]; cursor = 0; }
     const query = new URLSearchParams({ category: el('category').value, type: el('type').value, size: el('size').value, sort: el('sort').value, search: el('search').value, start: starts[cursor], count: 12 });
     info('Loading Divoom gallery…');
-    const result = await p.api('/browse?' + query); next = result.next;
+    const result = await p.api('/browse?' + query); if (request !== browseSerial) return; next = result.next;
     el('page').textContent = `Page ${cursor + 1} · ${result.received} results${result.connected ? '' : ' · anonymous'}`;
     el('prev').disabled = cursor === 0; el('next').disabled = !next;
     renderMetadata(result.items); info(result.items.length ? 'Previews are decoded from real Divoom files; animation frames are retained.' : 'No results in this page.');
@@ -64,6 +68,7 @@
   }
   async function account() { const state = await p.api('/account'); el('account').textContent = state.connected ? 'Connected account ' + state.userId : 'Anonymous access'; }
   el('browse').onclick = action(() => browse(true));
+  el('search').onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); el('browse').click(); } };
   el('next').onclick = action(async () => { if (next) { starts[++cursor] = next; await browse(); } });
   el('prev').onclick = action(async () => { if (cursor) { cursor--; await browse(); } });
   el('refresh').onclick = action(library);

@@ -37,3 +37,7 @@ Render/send cadence regression test verifies coalescing, latest-state sending, u
 Native composition adapter checks now cover NewFlag 0 for one changed TextId, no resend for unchanged documents, full replacement on element removal, cancellation, independence from another screen assignment, and portable local GIF export/import with base-URL rewriting. These are command-generation/storage checks, not physical display evidence. Independent HTTP polling of two fields shares one external request.
 
 Deployed HTTP checks (without apply): saving a native composition, reading it back and exporting its actual animated library background succeeded through Traefik. The temporary composition was removed afterward. Plugin checkbox application now replaces that plugin’s own screen selection, retaining other owners; regression coverage includes clearing all selected slots and rejecting invalid selections before mutation.
+
+The requirement/evidence matrix, including all remaining physical and authenticated-store gaps, is maintained in [acceptance.md](acceptance.md).
+
+Live anonymous browser checks verified two 12-record pages without overlap for both space search and Nature category. Resource metadata disclosures, saved plugin-panel restoration and direct #plugins navigation were checked without console errors or hardware commands.

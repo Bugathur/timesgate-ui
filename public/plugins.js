@@ -197,7 +197,7 @@ async function loadPlugins() {
   if (TG.state) applyEngineState(TG.state);
   // (again, now the panels above it have loaded, e.g. coming back from the docs to #plugins)
   const target = /^#[\w-]+$/.test(location.hash) && document.querySelector(location.hash);
-  if (target) scrollTo(0, target.getBoundingClientRect().top + scrollY - document.querySelector('header').offsetHeight - 12);
+  if (target) { window.TGNavigation?.open(target.closest('section')?.id || target.id); scrollTo(0, target.getBoundingClientRect().top + scrollY - document.querySelector('header').offsetHeight - 12); }
 }
 
 // ---------- the Plugins section ----------

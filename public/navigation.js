@@ -20,7 +20,8 @@
   new MutationObserver(syncScreens).observe(document.querySelector('#gate'), { subtree: true, attributes: true, attributeFilter: ['class'] }); syncScreens();
   nav.append(tabs, select, search, screenPicker); header.insertBefore(nav, status);
   const breadcrumb = document.createElement('p'); breadcrumb.className = 'navigation-caption'; nav.append(breadcrumb);
-  let sections = [], active = localStorage.getItem('tg-navigation') || '', group = groups[0];
+  let requested = /^#[\w-]+$/.test(location.hash) ? location.hash.slice(1) : localStorage.getItem('tg-navigation') || '';
+  let sections = [], active = requested, group = groups[0];
   function category(sec) {
     const title = sec.querySelector('h2')?.textContent.trim();
     if (['plugin-gallery', 'plugin-native'].includes(sec.id)) return 'Контент';
@@ -34,7 +35,7 @@
     const sec = sections.find(s => s.id === id); if (!sec) return;
     active = id; group = category(sec);
     sections.forEach(s => s.classList.toggle('navigation-hidden', s !== sec));
-    if (persist) localStorage.setItem('tg-navigation', id);
+    if (persist) { requested = ''; localStorage.setItem('tg-navigation', id); }
     refresh();
   }
   function refresh() {
@@ -56,11 +57,14 @@
   function scan() {
     sections = [...document.querySelectorAll('main section')].filter(s => s.parentElement.matches('main, #pluginPanels'));
     sections.forEach((s, i) => { if (!s.id) s.id = 'view-' + s.querySelector('h2')?.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + i; });
+    const restored = sections.find(s => s.id === requested);
+    if (restored) { active = restored.id; requested = ''; }
     show(sections.some(s => s.id === active) ? active : sections.find(s => s.querySelector('h2')?.textContent === 'Screens')?.id, false);
   }
   select.onchange = () => { if (select.value) { const id = select.value; search.value = ''; show(id); } };
   search.oninput = refresh;
   window.TGNavigation = { open: id => { search.value = ''; scan(); show(id); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
   new MutationObserver(scan).observe(document.querySelector('#pluginPanels'), { childList: true });
+  window.addEventListener('hashchange', () => { if (/^#[\w-]+$/.test(location.hash)) { requested = location.hash.slice(1); scan(); } });
   scan();
 })();
