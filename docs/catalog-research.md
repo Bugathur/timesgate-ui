@@ -21,6 +21,17 @@ The servoom library at revision `4b24be6d184d23ecf07d1f3f7b90d883f1e43003` is ve
 
 Four actual ClockImagePixelId files (ClockIds 182, 108, 240 and 196) all decoded as format 17, 64×64, one frame. Their import is available. The weather example visibly contains time/date/temperature/forecast pixels, so it is classified as rendered clock graphics, not a clean background or an editable native item list. This distinction does not prevent graphical reuse.
 
+Visual inspection of all four decoded samples:
+
+| ClockId | Binary format / decoded frames | Actual graphic content |
+| --- | --- | --- |
+| 182 | 17 (`0x11`), 64×64, one frame | Weather/clock image with time, date, temperatures and forecast already painted into pixels. |
+| 108 | 17 (`0x11`), 64×64, one frame | Collage of coloured tiles, pixel graphics and text; flattened raster content. |
+| 240 | 17 (`0x11`), 64×64, one frame | Calendar/weather/clock image including MAY, date digits, time and weather icons. |
+| 196 | 17 (`0x11`), 64×64, one frame | Apple/stock/currency dashboard with numbers, labels and ticker icons already painted into pixels. |
+
+These are static rendered graphics, not layer/item descriptions or clean GIF backgrounds. Their role as the complete original runtime artwork versus a catalog preview cannot be inferred merely from successful decoding. The decoder's single-frame delay metadata is not the lifetime of a static display.
+
 Real 128×128 static and animated gallery resources decoded as format 26. Real layered sources decoded as format 39, including multi-frame examples. Formats 31 and 40 are handled by the existing servoom code; they have not yet appeared in the limited live sample fetched during this integration. Do not report those as live-verified solely because the library supports them.
 
 ## Editable layouts remain a distinct investigation

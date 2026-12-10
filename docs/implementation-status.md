@@ -41,3 +41,5 @@ Deployed HTTP checks (without apply): saving a native composition, reading it ba
 The requirement/evidence matrix, including all remaining physical and authenticated-store gaps, is maintained in [acceptance.md](acceptance.md).
 
 Live anonymous browser checks verified two 12-record pages without overlap for both space search and Nature category. Resource metadata disclosures, saved plugin-panel restoration and direct #plugins navigation were checked without console errors or hardware commands.
+
+Real runtime SDK acceptance used a temporary ZIP-installed plugin through the original manager. Imported media frames and Canvas produced a valid 128×128 PNG. Source polling continued with all test app tabs closed; installed code/settings/source and rendering survived container restart. Cleanup removed the temporary plugin/source/settings and confirmed no automatic assignments. All four decoded ClockImagePixelId PNGs were visually inspected and classified individually in catalog-research.md.
