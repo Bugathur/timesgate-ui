@@ -65,12 +65,14 @@ function makeToolkit(rec) {
     // Start keeping it updated on a unit; stop on that unit, or (no unit) everywhere.
     setLive(on, unit) {
       if (on) return engine.setOptions(unit, { feed: id });
-      for (const u of unit ? [unit] : engine.liveUnits(id)) if (engine.liveUnits(id).includes(u)) engine.setOptions(u, { feed: null });
+      for (const u of unit ? [unit] : engine.liveUnits(id)) if (engine.liveUnits(id).includes(u)) engine.setOptions(u, { assignment: { plugin: null, screens: engine.unit(u).assignments.flatMap((v, i) => v === id ? [i] : []) } });
     },
     // Timers that are cleared when the plugin is disabled or removed
     every: (ms, fn) => track(setInterval(guard(fn), ms)),
     after: (ms, fn) => { const t = track(setTimeout(() => { rec.timers.delete(t); guard(fn)(); }, ms)); return t; },
     clear: t => { clearTimeout(t); rec.timers.delete(t); },
+    media: { list: () => require('./media-library').list(), get: id => require('./media-library').get(id), frames: id => require('./media-library').frames(id), url: id => { const media = require('./media-library'); const asset = media.get(id); if (asset.status !== 'decoded') throw new Error('Resource cannot be decoded'); return media.deviceUrl(asset.gifUrl); } },
+    sources: { value: async sourceId => { const native = active('native'); if (!native?.impl.readSource) throw new Error('Native HTTP sources plugin is disabled'); return native.impl.readSource(sourceId); } },
     // Drawing (the same calls work in the page, where makeCanvas is also global)
     makeCanvas: (w, h) => createCanvas(w, h),
     async loadImage(src) {
@@ -84,7 +86,7 @@ function makeToolkit(rec) {
     // The device
     // The devices. `unit`: one id, 'all', or left out (send: all units; alerts: units with alerts on).
     device: {
-      send: (payload, unit) => engine.sendTo(payload, unit),        // any Divoom API command; resolves to the first reply
+      send: (payload, unit) => engine.sendTo(payload, unit, id),        // any Divoom API command; resolves to the first reply
       edgeRainbow: (ms, unit) => engine.edgeAlert(ms, unit),        // rainbow edge light, then back to how it was
       stopLightShow: unit => engine.stopLightShow(unit),            // before driving the lights yourself
     },
@@ -171,7 +173,8 @@ function live(id, on) {
   if (on && !active(id)) { r.isLive = false; return; }
   const poll = r.impl.poll;
   if (on && poll?.every && poll.run) {
-    r.pollTimer = setInterval(async () => { try { await poll.run(); } catch (e) { r.tg.log('Error:', e.message); } }, Math.max(1000, poll.every));
+    let busy = false;
+    r.pollTimer = setInterval(async () => { if (busy) return; busy = true; try { await poll.run(); } catch (e) { r.tg.log('Error:', e.message); } finally { busy = false; } }, Math.max(1000, poll.every));
   }
   try { r.impl.live?.(on); } catch (e) { r.tg?.log('live():', e.message); }
 }

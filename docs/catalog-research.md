@@ -1,0 +1,36 @@
+# Divoom catalogs: observed contracts and implemented resource reuse
+
+Checked against real cloud responses on 2026-12-10. Public response samples are under `research/`; original artwork bytes are kept only in the local media storage, not committed to this repository.
+
+| Operation | Evidence and application behavior |
+| --- | --- |
+| `Channel/GetDialType` | Returns categories; reused by Clock faces. |
+| `Channel/GetDialList` | Returns names, ClockIds and pagination. The inspected page has no direct preview URLs. Installation by ID remains available. |
+| `Channel/Get5LcdClockListForCommon` | Returns whole-device IDs, titles and descriptions; reused by Clock faces. |
+| `Channel/Get5LcdInfoV2` | Returns assigned presets and actual `ClockImagePixelId` paths. Those paths are decoded for real previews and can be imported from Clock faces or Gallery. |
+| `Device/GetTimeDialFontList` | Empty for the inspected request without DeviceId; populated with the selected real DeviceId. Real IDs, dimensions, charset and firmware file links are used in the editor. A font-4 binary downloaded successfully. |
+| `GetCategoryFileListV2` | Anonymous listings of 128×128 static/animated artwork work. The Gallery sends the real size bitmask (16), FileType 2/3/5 and Version 19, with category, sort and pagination. |
+| `SearchGalleryV3` | Search implementation reuses the servoom filter contract and sends Keywords/KeywordsEn. No login is imposed for anonymous searches. |
+| CDN `https://f.divoom-gz.com/<FileId>` | Anonymous original-file downloads work. servoom decodes them locally; no cloud request is needed for subsequent library reuse. |
+| `Channel/StoreClockGetClassify`, `Channel/StoreClockGetList` | Require an account token and a bound device according to servoom. Unauthenticated live requests using the real DeviceId returned token mismatch (11), not evidence that editable source descriptions are absent. Optional account connection and calls with the selected DeviceId are implemented in Gallery. |
+| Official `dial.divoom-gz.com/dial.php/index.html` editor | Its current response is `TEMPORARILY CLOSED!`; it cannot presently provide additional browser-editor contracts. |
+
+## Binary files are decoded, not rejected for lacking GIF signatures
+
+The servoom library at revision `4b24be6d184d23ecf07d1f3f7b90d883f1e43003` is vendored unmodified with its licence. Its existing decoders support artwork formats including 17, 26 and 31, and layered formats 29, 39 and 40. Standard PNG/GIF/WebP exports and per-frame images are produced without a replacement renderer.
+
+Four actual ClockImagePixelId files (ClockIds 182, 108, 240 and 196) all decoded as format 17, 64×64, one frame. Their import is available. The weather example visibly contains time/date/temperature/forecast pixels, so it is classified as rendered clock graphics, not a clean background or an editable native item list. This distinction does not prevent graphical reuse.
+
+Real 128×128 static and animated gallery resources decoded as format 26. Real layered sources decoded as format 39, including multi-frame examples. Formats 31 and 40 are handled by the existing servoom code; they have not yet appeared in the limited live sample fetched during this integration. Do not report those as live-verified solely because the library supports them.
+
+## Editable layouts remain a distinct investigation
+
+A composited binary graphic does not recover TextIds, font choices or external metric URLs. The authenticated bound-device store responses still need inspection with a connected account before claiming import of a published layout as editable `Draw/SendHttpItemList`. The UI does not manufacture such a layout. User-supplied native JSON and portable composition bundles are supported independently.
+
+References:
+- https://github.com/fabkury/servoom/blob/main/FILE_FORMATS.md
+- https://github.com/fabkury/servoom/blob/main/CLOUD_API.md
+- https://github.com/fabkury/servoom/blob/main/python/README.md
+- https://docin.divoom-gz.com/web/#/5/114
+- https://docin.divoom-gz.com/web/#/5/118
+- https://github.com/DivoomDevelop/mcp-divoom-lan/blob/main/resources/timegate/guide.md

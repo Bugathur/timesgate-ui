@@ -138,8 +138,10 @@ Two ways, use either or both:
 - Call `tg.update()` whenever your data changes, e.g. from a route that receives a webhook. It
   does nothing unless the plugin is being kept updated.
 
-Only one plugin is kept updated at a time. Sending anything else to the screens (from the page, a
-scene, or another plugin's Show) stops it.
+In this fork, several plugins can be kept updated on independent screen assignments. Existing
+five-screen render layouts retain their indices and panoramic offsets; only assigned jobs are sent.
+A single job at screen 0 is replicated to its assigned screens. Replacing one screen releases only
+that screen. The default Keep updated action without explicit assignments retains all-five behavior.
 
 ### routes — HTTP
 
@@ -248,3 +250,11 @@ Also available: `log(message, 'o' | 'e')` writes to the page's log (ok / error),
 6. Test: Preview on the page, Show on Times Gate, Keep it updated (then close the page and check
    the device still updates), turn the plugin off and on in the Plugins list.
 7. Write a `README.md`: what it shows on each screen, and any setup (API keys, accounts).
+
+## Fork additions
+
+`tg.sources.value(id)` returns formatted text from a configured shared HTTP source in the native plugin. It reuses cached upstream responses and server-side authorization. Plugin screen commands sent with `tg.device.send` are restricted to the plugin's assignments; global display commands require all five screens. Use `render()` frame jobs for animations: fragmented multi-frame raw sends are rejected so uploads cannot interleave. Light and brightness commands retain their existing API.
+
+In this LAN deployment, `ctx.local` grants access to private LAN clients, as requested by the owner. It no longer means only the server or an explicit trusted-host list. Do not publish the server to the internet.
+
+`tg.media.list()` lists imported media and provenance. `tg.media.get(id)` returns one entry. `await tg.media.frames(id)` loads decoded frames for the existing Canvas engine and includes original `durations`, width and height. `tg.media.url(id)` returns its LAN HTTP GIF URL for native playback. No cloud request is made when reusing local media. See `plugins/media-state` for choosing imported animations from metric states without uploading unchanged loops again.

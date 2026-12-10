@@ -40,15 +40,16 @@ const TG = (() => {
       async show() {
         p.runPreview().catch(() => {});
         try {
-          await engineCall('send', { what: id });
+          await engineCall('send', { what: id, screens: [...p.el('.pl-controls').querySelectorAll('.pl-screen:checked')].map(e => Number(e.value)) });
           lastContent = { type: 'plugin', id };
           if (!p.isLive()) p.info(`Sent ${new Date().toLocaleTimeString()}.`);
         } catch (e) { p.info('Could not update the device — see log.'); throw e; }
       },
-      isLive: () => engineState?.feed === id,
+      isLive: () => engineState?.assignments?.some((v, i) => v === id && engineState.automatic?.[i]) || engineState?.feed === id,
       async setLive(on) {
         if (!on && !p.isLive()) return;
-        await engineCall('options', { feed: on ? id : null });
+        const screens = [...p.el('.pl-controls').querySelectorAll('.pl-screen:checked')].map(e => Number(e.value));
+        await engineCall('options', { assignment: { plugin: on ? id : null, screens: on ? screens : engineState.assignments.flatMap((v, i) => v === id ? [i] : []) } });
         if (on) p.runPreview().catch(() => {});
         p.info(on ? 'Showing on the Times Gate, and kept updated even with this page closed.' : '');
       },
@@ -57,7 +58,11 @@ const TG = (() => {
       // Show or hide the Preview / Show / Keep updated buttons (e.g. until the plugin is set up).
       controls(visible) { const c = q('.pl-controls'); if (c) c.hidden = !visible; },
       _state(s) {
-        const cb = q('.pl-live'); if (cb) cb.checked = s.feed === id;
+        const assigned = s.assignments?.some(v => v === id);
+        if (!p._assignmentLoaded && s.assignments) { if (assigned) q('.pl-controls')?.querySelectorAll('.pl-screen').forEach(input => { input.checked = s.assignments[Number(input.value)] === id; }); p._assignmentLoaded = true; }
+        const renderGap = q('.pl-render-gap'); if (renderGap && document.activeElement !== renderGap) renderGap.value = (s.timings?.[id]?.renderEveryMs || 0) / 1000;
+        const gap = q('.pl-send-gap'); if (gap && document.activeElement !== gap) gap.value = (s.timings?.[id]?.sendEveryMs || 10000) / 1000;
+        const cb = q('.pl-live'); if (cb) cb.checked = s.assignments?.some((v, i) => v === id && s.automatic?.[i]) || s.feed === id;
         if (s.plugins?.[id]) listeners.forEach(fn => { try { fn(s.plugins[id], s); } catch (e) { console.error(e); } });
       },
     };
@@ -147,8 +152,19 @@ function buildSection(pl, html) {
   if (pl.feed) {
     const row = document.createElement('div');
     row.className = 'row pl-controls'; row.style.marginTop = '10px';
-    row.innerHTML = '<button class="pl-preview">Preview on tiles</button><button class="pl-show primary">Show on Times Gate</button>' +
+    row.innerHTML = '<button class="pl-preview">Preview on tiles</button><button class="pl-show primary">Show on Times Gate</button><button class="pl-assign">Apply screens & keep updated</button>' +
       '<label><input type="checkbox" class="pl-live"> <span></span></label><span class="hint pl-info" style="margin:0"></span>';
+    for (let i = 0; i < 5; i++) {
+      const label = document.createElement('label');
+      label.innerHTML = `<input type="checkbox" class="pl-screen" value="${i}" checked> ${i + 1}`;
+      row.append(label);
+    }
+    const timing = document.createElement('label');
+    timing.innerHTML = 'Send interval (seconds) <input class="pl-send-gap" type="number" min="1" value="10" style="width:70px">';
+    timing.querySelector('input').onchange = e => engineCall('options', { timing: { plugin: pl.id, sendEveryMs: Number(e.target.value) * 1000 } }).catch(() => {});
+    row.append(timing);
+    const rendering = document.createElement('label'); rendering.innerHTML = 'Render interval (seconds; 0 = data updates) <input class="pl-render-gap" type="number" min="0" value="0" style="width:70px">';
+    rendering.querySelector('input').onchange = e => engineCall('options', { timing: { plugin: pl.id, renderEveryMs: Number(e.target.value) * 1000 } }).catch(() => {}); row.append(rendering);
     row.querySelector('label span').textContent = pl.liveLabel || 'Keep it updated';
     row.querySelector('label').title = 'Keeps this on the screens and up to date, even with this page closed';
     const slot = sec.querySelector('[data-tg-controls]');
@@ -160,6 +176,7 @@ function buildSection(pl, html) {
       await p.show().catch(() => {});
       e.target.disabled = false;
     };
+    row.querySelector('.pl-assign').onclick = () => p.setLive(true).catch(() => {});
     row.querySelector('.pl-live').onchange = e => p.setLive(e.target.checked).catch(() => {});
   }
   $('pluginPanels').append(sec);

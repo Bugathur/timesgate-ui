@@ -1,0 +1,15 @@
+.navigation-hidden { display:none !important; }
+header { gap:10px 24px; }
+header h1 { margin:0; flex-shrink:0; }
+.navigation { flex:1; min-width:280px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.navigation-tabs { display:flex; flex-wrap:wrap; gap:5px; }
+.navigation select { min-width:220px; max-width:100%; flex:1; }
+.navigation input { min-width:180px; flex:1; }
+.navigation-caption { width:100%; margin:0; font-size:12px; opacity:.65; }
+.navigation-status { width:100%; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; border-top:1px solid var(--border,#333); padding-top:6px; font-size:12px; }
+.navigation-status #assignment-status, .navigation-status > div { padding:0 !important; }
+.navigation-status button { padding:4px 9px; font-size:12px; }
+main > section:not(.navigation-hidden), #pluginPanels > section:not(.navigation-hidden) { grid-column:1/-1; }
+@media(max-width:650px) { header { position:relative; padding:12px; } .navigation { width:100%; } .navigation-tabs { width:100%; } .navigation-tabs button { flex:1; padding:7px; } }
+.navigation-screens { display:flex; align-items:center; gap:4px; font-size:12px; }
+.navigation-screens button { padding:4px 9px; }

@@ -1,0 +1,11 @@
+.git
+node_modules
+data
+uploads
+engine.json
+research
+*.log
+runtime
+.env
+**/__pycache__
+**/*.pyc

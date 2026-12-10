@@ -1,0 +1,46 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timesgate-test-'));
+process.env.TG_STATE_FILE = path.join(dir, 'engine.json');
+const transport = require('../device-transport');
+const sent = [];
+transport.send = async (ip, hw, payload, token, valid) => { if (!valid || valid()) sent.push(payload); return { ReturnCode: 0 }; };
+const engine = require('../engine');
+const { createCanvas } = require('@napi-rs/canvas');
+const canvas = createCanvas(128, 128);
+let key = 1;
+engine.init({ states: () => ({}), live() {}, pageCommand() {}, hasFeed: () => true,
+  render: async id => ({ speed: 100, parts: (id === 'single' ? [0] : [0, 1, 2, 3, 4]).map(screen => ({ key: `${id}-${key}`, jobs: [{ screen, frames: [canvas] }] })) }),
+});
+test('independent assignments filter legacy layouts, preserve neighbours, deduplicate and persist', async () => {
+  const u = engine.addUnit({ ip: '127.0.0.2', hardware: 402 });
+  u.timings.cpu = { sendEveryMs: 1 }; u.timings.gpu = { sendEveryMs: 1 };
+  u.assign('cpu', [0, 1]); await u.rt.running;
+  u.assign('gpu', [2]); await u.rt.running;
+  sent.length = 0;
+  await u.update('cpu'); assert.equal(sent.length, 0);
+  await new Promise(resolve => setTimeout(resolve, 3));
+  key++;
+  await u.update('cpu');
+  assert.deepEqual(sent.flat().filter(p => p.Command === 'Draw/SendHttpGif').map(p => p.LcdArray.indexOf(1)), [0, 1]);
+  await u.send({ Command: 'Draw/SendHttpItemList', LcdIndex: 0 }, true); await u.rt.running;
+  assert.deepEqual(u.assignments, [null, 'cpu', 'gpu', null, null]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(process.env.TG_STATE_FILE)).units[0].assignments, u.assignments);
+  const restart = require('node:child_process').execFileSync(process.execPath, ['-e', "console.log(JSON.stringify(require('./engine').state().assignments))"], { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(restart.trim()), u.assignments);
+  sent.length = 0;
+  await u.sendOnce('single', [4]);
+  assert.equal(u.automatic[4], false);
+  assert.deepEqual(sent.flat().filter(p => p.Command === 'Draw/SendHttpGif').map(p => p.LcdArray.indexOf(1)), [4]);
+  assert.equal(engine.liveUnits('single').length, 0);
+  assert.equal(u.assignments[2], 'gpu');
+  await u.send({ Command: 'Draw/CommandList', CommandList: [{ Command: 'Channel/SetBrightness', Brightness: 70 }, { Command: 'Draw/SendHttpItemList', LcdIndex: 4 }] }, true);
+  assert.equal(u.assignments[2], 'gpu', 'global settings inside a batch do not revoke other screens');
+  assert.equal(u.assignments[1], 'cpu');
+  assert.equal(u.assignments[4], null);
+  assert.equal(u.brightness, 70);
+  u.shutdown(); fs.rmSync(dir, { recursive: true });
+});

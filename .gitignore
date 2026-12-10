@@ -18,3 +18,11 @@ plugins/*.installing/
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+runtime/
+.env
+__pycache__/
+*.pyc
+
+# Local cloud probes; findings are documented in docs/catalog-research.md
+research/

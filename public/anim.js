@@ -13,39 +13,19 @@ const isOk = r => !r.error && (r.error_code === 0 || r.error_code === undefined 
 //  sequential  one screen at a time — most compatible, but screens start at different moments
 // (The server's engine sees these uploads and stops whatever it was keeping updated on the screens.)
 async function sendScreens(jobs, speed, progress = () => {}) {
-  let mode = $('uploadMode').value;
-  if (jobs.length === 1 && mode === 'batch') mode = 'sequential';
+  const ids = {};
+  for (const j of jobs) ids[j.screen] = await nextPicId();
+  const commands = [];
   const N = Math.max(...jobs.map(j => j.frames.length));
-  for (;;) {
-    const ids = {};
-    for (const j of jobs) ids[j.screen] = await nextPicId();
-    const packet = (j, f) => ({ Command: 'Draw/SendHttpGif', LcdArray: mask([j.screen]), PicNum: j.frames.length,
+  for (let f = 0; f < N; f++) for (const j of jobs) {
+    if (f < j.frames.length) commands.push({ Command: 'Draw/SendHttpGif', LcdArray: mask([j.screen]), PicNum: j.frames.length,
       PicWidth: 128, PicOffset: f, PicID: ids[j.screen], PicSpeed: j.speed || speed, PicData: tileJpeg(j.frames[f], j.x || 0) });
-
-    if (mode === 'batch') {
-      let failed = false;
-      for (let f = 0; f < N; f++) {
-        const r = await cmd({ Command: 'Draw/CommandList', CommandList: jobs.filter(j => f < j.frames.length).map(j => packet(j, f)) }, true);
-        if (!isOk(r)) { failed = true; break; }
-        progress((f + 1) / N);
-      }
-      if (!failed) return;
-      log('This device did not accept batched uploads — switching to interleaved.', 'e');
-      $('uploadMode').value = mode = 'interleave';
-      continue;  // start again with fresh PicIDs
-    }
-
-    const total = jobs.reduce((n, j) => n + j.frames.length, 0);
-    let done = 0;
-    if (mode === 'interleave') {
-      for (let f = 0; f < N; f++) for (const j of jobs) {
-        if (f < j.frames.length) { await cmd(packet(j, f), true); progress(++done / total); }
-      }
-    } else {
-      for (const j of jobs) for (let f = 0; f < j.frames.length; f++) { await cmd(packet(j, f), true); progress(++done / total); }
-    }
-    return;
   }
+  const response = await fetch('/api/device/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ unit: unitId, ip: $('ip').value.trim(), hardware, commands }) });
+  const result = await response.json();
+  if (!response.ok || result.cancelled) throw new Error(result.error || 'Upload superseded');
+  progress(1);
 }
 
 // ---------- on-page tile animation (one animator shared by every feature) ----------

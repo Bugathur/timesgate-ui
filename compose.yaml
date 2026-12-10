@@ -1,0 +1,17 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      PORT: '47802'
+      TG_BIND_ADDRESS: '${TG_BIND_ADDRESS:-127.0.0.1}'
+      TG_DEVICE_ENABLED: '${TG_DEVICE_ENABLED:-0}'
+      TG_DEVICE_GAP_MS: '${TG_DEVICE_GAP_MS:-1000}'
+      TG_RESOURCE_BASE_URL: '${TG_RESOURCE_BASE_URL:-}'
+      TG_TRUSTED_PROXIES: '127.0.0.1,::1'
+      TG_STATE_FILE: /app/data/engine.json
+    volumes:
+      - ./runtime/data:/app/data
+      - ./runtime/uploads:/app/uploads
+      - ./runtime/plugins:/app/plugins

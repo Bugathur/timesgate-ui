@@ -27,7 +27,7 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-  '.gif': 'image/gif', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain; charset=utf-8',
+  '.gif': 'image/gif', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain; charset=utf-8',
 };
 
 // Only relay to private LAN addresses so this can't be used as an open proxy.
@@ -75,7 +75,7 @@ async function relay(url, method, body) {
   try { return JSON.parse(text); } catch { return { raw: text }; }
 }
 
-// Requests from this computer count as local: allowed to change setup, tokens and plugins. So do the
+// LAN clients may change setup, tokens and plugins (deployment owner policy). Legacy additional
 // addresses in data/trusted.json { "hosts": ["192.168.1.20"] }, e.g. your PC when the controller runs
 // on a Raspberry Pi with no screen (scripts/install-pi.sh adds the computer it's run from).
 const TRUSTED_FILE = path.join(__dirname, 'data', 'trusted.json');
@@ -107,13 +107,16 @@ function systemStats() {
 }
 
 const isLoopback = req => {
-  const a = String(req.socket.remoteAddress).replace(/^::ffff:/, '');
-  return a === '127.0.0.1' || a === '::1' || trusted.includes(a);
+  let a = String(req.socket.remoteAddress).replace(/^::ffff:/, '');
+  const proxies = (process.env.TG_TRUSTED_PROXIES || '').split(',');
+  if (proxies.includes(a) && req.headers['x-forwarded-for']) a = String(req.headers['x-forwarded-for']).split(',').at(-1).trim().replace(/^::ffff:/, '');
+  return a === '127.0.0.1' || a === '::1' || isPrivateIp(a) || trusted.includes(a);
 };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    if (url.pathname === '/health' && req.method === 'GET') return sendJson(res, 200, { ok: true });
     // Plugins: the manager at /api/plugins/…, and each plugin's own routes at /api/<id>/…
     if (url.pathname === '/api/plugins' || url.pathname.startsWith('/api/plugins/')) return await plugins.manage(req, res, url);
     if (await plugins.route(req, res, url)) return;
@@ -196,6 +199,17 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, await u.send(payload, true));
     }
 
+    if (req.method === 'POST' && url.pathname === '/api/device/upload') {
+      const { unit, ip, hardware, commands } = JSON.parse((await readBody(req)).toString() || '{}');
+      if (!isPrivateIp(ip) || !Array.isArray(commands) || !commands.length || commands.length > 200) throw new Error('Invalid upload');
+      if (commands.some(p => p.Command !== 'Draw/SendHttpGif' || !Array.isArray(p.LcdArray) || p.LcdArray.length !== 5 || p.LcdArray.some(v => v !== 0 && v !== 1) || p.PicNum < 1 || p.PicNum > 40 || p.PicOffset < 0 || p.PicOffset >= p.PicNum)) throw new Error('Invalid frame');
+      const u = engine.learnDevice(unit, ip, hardware);
+      u.observe({ Command: 'Draw/SendHttpGif', LcdArray: [0,1,2,3,4].map(i => commands.some(p => p.LcdArray[i]) ? 1 : 0) });
+      const generation = u.rt.generation;
+      if (u.noise) { u.noise = false; await u.rawSend({ Command: 'Tools/SetNoiseStatus', NoiseStatus: 0 }); }
+      return sendJson(res, 200, await u.rawSend(commands, () => u.rt.generation === generation));
+    }
+
     // The Times Gates: list, add { add: { name, ip, hardware, deviceId } }, change { id, name?, alerts?, deviceId? },
     // remove { remove: id }.
     if (url.pathname === '/api/units') {
@@ -227,8 +241,9 @@ const server = http.createServer(async (req, res) => {
       const body = JSON.parse((await readBody(req)).toString() || '{}');
       const u = engine.unit(body.unit);
       switch (url.pathname) {
+        case '/api/engine/pause': u.setFeed(null); u.stopLightShow(); u.timerCancel(); break;
         case '/api/engine/options': engine.setOptions(u.id, body); break;     // { feed: plugin id or null }
-        case '/api/engine/send': await u.sendOnce(body.what); break;          // { what: plugin id }
+        case '/api/engine/send': await u.sendOnce(body.what, body.screens); break;          // { what: plugin id }
         case '/api/engine/timer':                                             // { ms, label } or { stop: true }
           if (body.stop) await u.timerStop(); else u.timerStart(Number(body.ms), body.label); break;
         case '/api/engine/lightshow':                                         // { bpm, mode, color } or { stop: true }
@@ -249,17 +264,25 @@ const server = http.createServer(async (req, res) => {
     // Upload a GIF; returns a URL on this PC that the device can download it from.
     if (req.method === 'POST' && url.pathname === '/api/upload') {
       const ip = url.searchParams.get('ip');
-      const buf = await readBody(req);
-      if (buf.slice(0, 3).toString() !== 'GIF') return sendJson(res, 400, { error: 'Only GIF files are supported' });
+      let buf = await readBody(req);
+      if (buf.slice(0, 3).toString() !== 'GIF') {
+        const { createCanvas, loadImage } = require('@napi-rs/canvas');
+        const { GIFEncoder, quantize, applyPalette } = require('gifenc');
+        const image = await loadImage(buf), canvas = createCanvas(128, 128), ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0, 128, 128);
+        const rgba = ctx.getImageData(0, 0, 128, 128).data, palette = quantize(rgba, 256), gif = GIFEncoder();
+        gif.writeFrame(applyPalette(rgba, palette), 128, 128, { palette }); gif.finish(); buf = Buffer.from(gif.bytes());
+      }
       const name = crypto.randomBytes(6).toString('hex') + '.gif';
       fs.writeFileSync(path.join(UPLOAD_DIR, name), buf);
-      return sendJson(res, 200, { url: `http://${lanAddressFor(ip)}:${PORT}/uploads/${name}` });
+      return sendJson(res, 200, { url: `${process.env.TG_RESOURCE_BASE_URL || `http://${lanAddressFor(ip)}:${PORT}`}/uploads/${name}` });
     }
 
     // Static files
     if (req.method === 'GET') {
       let file;
-      if (url.pathname.startsWith('/uploads/')) file = path.join(UPLOAD_DIR, path.basename(url.pathname));
+      if (url.pathname.startsWith('/uploads/')) console.log(JSON.stringify({ resource: url.pathname, client: req.socket.remoteAddress }));
+      if (url.pathname.startsWith('/uploads/')) { file = path.resolve(UPLOAD_DIR, decodeURIComponent(url.pathname.slice('/uploads/'.length))); if (!file.startsWith(UPLOAD_DIR + path.sep)) file = null; }
       else if (url.pathname.startsWith('/plugins/')) file = plugins.publicFile(url.pathname);  // null if not allowed
       else if (url.pathname === '/PLUGINS.md') file = path.join(__dirname, 'PLUGINS.md');
       else {
@@ -285,7 +308,7 @@ plugins.init(engine, { readBody, sendJson, isLoopback, port: PORT });
 engine.init(plugins);
 buttons.init((id, args) => plugins.runAction(id, args), engine);
 
-server.listen(PORT, () => {
+server.listen(PORT, process.env.TG_BIND_ADDRESS || '0.0.0.0', () => {
   const lan = Object.values(os.networkInterfaces()).flat()
     .filter(i => i && i.family === 'IPv4' && !i.internal).map(i => `http://${i.address}:${PORT}`);
   console.log(`TimesGate controller running:\n  http://localhost:${PORT}\n  ${lan.join('\n  ')}`);

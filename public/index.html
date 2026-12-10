@@ -147,8 +147,12 @@
   .list .btn-row button { display: inline-block; width: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; background: var(--field); }
   @media (max-width: 520px) { header { padding: 12px 16px; } .gate { gap: 6px; } }
 </style>
+<link rel="stylesheet" href="navigation.css">
 </head>
 <body>
+<div id="assignment-status" style="padding:8px"></div>
+<div style="padding:8px"><button onclick="engineCall('options',{pauseTransport:true})">Pause device output</button> <button onclick="engineCall('options',{resumeTransport:true})">Resume device output</button></div>
+
 <header>
   <h1><a href="https://github.com/imapping/timesgate-controller" target="_blank" rel="noopener" title="TimesGate controller on GitHub">Times<span>Gate</span> Control</a></h1>
   <div class="row" style="margin:0">
@@ -251,11 +255,11 @@
     <h2>Clock faces</h2>
     <div class="row">
       <select id="faceSource" class="grow">
-        <option value="whole">Overall display (one face across all 5)</option>
+        <option value="whole">Overall display (one face across all 5)</option><option value="assigned">Assigned clock resources (previews and import)</option>
       </select>
       <button id="loadFaces">Load</button>
     </div>
-    <div id="faces" class="list"><div style="padding:10px" class="hint">Press Load to browse Divoom's face catalogue. Per-screen faces go to the selected screens.</div></div>
+    <p class="hint">Catalog entries show real previews when provided by Divoom. Missing previews and editable source files are not synthesized.</p><div id="faces" class="list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:520px;overflow:auto"><div style="padding:10px" class="hint">Press Load to browse Divoom's face catalogue. Per-screen faces go to the selected screens.</div></div>
     <div class="row" style="margin-top:10px">
       <label>Clock ID</label><input type="number" id="clockId" style="width:100px">
       <button id="applyClock">Apply</button>
@@ -461,6 +465,7 @@ const store = {
 let unitId = store.get('unit') || null, unitsList = [];
 let deviceId = Number(store.get('deviceId')) || null;
 let hardware = Number(store.get('hardware')) || 400;
+const revision = document.createElement('select'); revision.id = 'hardwareRevision'; revision.innerHTML = '<option value="400">Hardware 400</option><option value="402">Hardware 402</option>'; revision.value = hardware; $('ip').after(revision); revision.onchange = () => { hardware = Number(revision.value); store.set('hardware', hardware); };
 let selected = new Set(JSON.parse(store.get('sel') || '[0,1,2,3,4]'));
 // What's currently on the screens and lights, so it can be saved as a scene.
 let lastContent = null, lastLights = null;
@@ -484,7 +489,7 @@ function setStatus(state, text) {
 // so changes made from another browser show up too.
 const engineListeners = [];
 const onEngineState = fn => engineListeners.push(fn);
-function applyEngineState(s) { engineListeners.forEach(fn => { try { fn(s); } catch {} }); }
+function applyEngineState(s) { const status = document.getElementById('assignment-status'); if (status) status.textContent = (s.screenContent || []).map((c, i) => `${i+1}: ${c.plugin || c.type}${s.automatic?.[i] ? ' (auto)' : ''}`).join(' · ') + (s.transport?.paused ? ' | OUTPUT PAUSED' : ''); engineListeners.forEach(fn => { try { fn(s); } catch {} }); }
 async function engineCall(what, body = {}) {
   const r = await fetch('/api/engine/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ unit: unitId, ...body }) });
   const d = await r.json();
@@ -511,7 +516,7 @@ async function cmd(payload, quiet) {
   // "DeviceToken is err" is reported by some firmware even though the command is still applied,
   // so treat it as a warning rather than a failure.
   const tokenWarn = data.error_code === 'DeviceToken is err';
-  const ok = r.ok && !data.error && (data.error_code === 0 || data.error_code === undefined || tokenWarn);
+  const ok = r.ok && !data.error && (data.ReturnCode === undefined || data.ReturnCode === 0) && (data.error_code === 0 || data.error_code === undefined || tokenWarn);
   if (!quiet || !ok) log('→ ' + short + '\n← ' + JSON.stringify(data), tokenWarn ? '' : ok ? 'o' : 'e');
   if (tokenWarn) setStatus('ok', 'Connected (token warning)');
   else setStatus(ok ? 'ok' : 'err', ok ? 'Connected' : (data.error || 'Device returned an error'));
@@ -562,9 +567,9 @@ $('connect').onclick = async () => {
   store.set('ip', $('ip').value.trim()); store.set('token', $('token').value.trim());
   setStatus('', 'Connecting…');
   try {
-    const c = await cmd({ Command: 'Channel/GetAllConf' });
+    const c = await cmd({ Command: hardware === 402 ? 'Channel/GetClockInfo' : 'Channel/GetAllConf' });
     if (c.Brightness !== undefined) { $('bright').value = c.Brightness; $('brightVal').textContent = c.Brightness; }
-    if (c.error_code === 0) fetch('/api/picid/reset', { method: 'POST', body: JSON.stringify({ unit: unitId }) });
+    if (c.error_code === 0 || c.ReturnCode === 0) fetch('/api/picid/reset', { method: 'POST', body: JSON.stringify({ unit: unitId }) });
     pollEngine();  // a first Connect creates the unit on the server
   } catch (e) {
     if (e.message === 'no ip') setStatus('', 'Not connected');
@@ -588,7 +593,7 @@ async function useDevice(d) {
   // the first (or only) Times Gate
   $('ip').value = ip; store.set('ip', ip);
   deviceId = d.DeviceId; store.set('deviceId', d.DeviceId);
-  hardware = d.Hardware || 400; store.set('hardware', hardware);
+  hardware = d.Hardware || 400; revision.value = hardware; store.set('hardware', hardware);
   loadPresets();
   $('connect').click();
   if (unitsList[0]) unitCall({ id: unitsList[0].id, deviceId: d.DeviceId, name: unitsList[0].name === 'Times Gate' ? d.DeviceName : undefined });
@@ -606,13 +611,13 @@ function selectUnit(id, u = unitsList.find(x => x.id === id)) {
   unitId = id; store.set('unit', id);
   if (u) {
     if (u.ip) { $('ip').value = u.ip; store.set('ip', u.ip); }
-    hardware = u.hardware || 400; store.set('hardware', hardware);
+    hardware = u.hardware || 400; revision.value = hardware; store.set('hardware', hardware);
     deviceId = u.deviceId || null; store.set('deviceId', deviceId || '');
   }
   stopTiles();
   previews.forEach(c => c.getContext('2d').clearRect(0, 0, 128, 128));
   drawUnits(); loadPresets(); pollEngine();
-  if ($('ip').value) $('connect').click();
+  // Selecting a saved unit reads server state; only explicit Connect queries the device.
 }
 function drawUnits() {
   const sel = $('unitSel');
@@ -674,9 +679,11 @@ $('bright').oninput = () => {
 };
 
 // Independent presets ("Control1".."Control5" in the app) come from Divoom's cloud.
+const clockResources = new Map();
 async function loadPresets() {
   if (!deviceId) return;
   const r = await cloud('Channel/Get5LcdInfoV2', { DeviceId: deviceId, DeviceType: 'LCD' });
+  for (const preset of r.LcdIndependenceList || []) for (const lcd of preset.LcdList || []) if (lcd.ClockImagePixelId) clockResources.set(lcd.LcdClockId, lcd.ClockImagePixelId);
   const list = (r.LcdIndependenceList || []).sort((a, b) => a.LcdIndependPos - b.LcdIndependPos);
   if (!list.length) return log('Could not load independent presets: ' + JSON.stringify(r), 'e');
   const saved = store.get('preset.' + unitId) || store.get('preset');
@@ -712,12 +719,13 @@ $('loadFaces').onclick = async () => {
   const box = $('faces');
   box.innerHTML = '<div class="hint" style="padding:10px">Loading…</div>';
   let items = [];
-  if (whole) {
+  if (src === 'assigned') { await loadPresets(); items = [...clockResources.entries()].map(([id, FileId]) => ({ id, name: 'Clock ' + id, raw: { FileId } })); }
+  else if (whole) {
     const r = await cloud('Channel/Get5LcdClockListForCommon', { DeviceId: deviceId || undefined, Page: facePage });
-    items = (r.ClockList || []).map(c => ({ id: c.ClockId, name: c.ClockName }));
+    items = (r.ClockList || []).map(c => ({ id: c.ClockId, name: c.ClockName, raw: c }));
   } else {
     const r = await cloud('Channel/GetDialList', { DialType: src.slice(5), DeviceType: 'LCD', Page: facePage });
-    items = (r.DialList || []).map(c => ({ id: c.ClockId, name: c.Name }));
+    items = (r.DialList || []).map(c => ({ id: c.ClockId, name: c.Name, raw: c }));
   }
   box.innerHTML = '';
   if (facePage > 1) {
@@ -730,9 +738,22 @@ $('loadFaces').onclick = async () => {
   for (const it of items) {
     const b = document.createElement('button');
     b.innerHTML = '<span></span> <small></small>';
-    b.firstChild.textContent = it.name; b.lastChild.textContent = '#' + it.id;
+    b.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;min-height:110px';
+    b.firstChild.textContent = it.name; b.lastChild.textContent = '#' + it.id + ' · ' + (whole ? '5 screens' : src === 'assigned' ? 'assigned resource' : src.slice(5));
+    const preview = Object.entries(it.raw || {}).find(([key, value]) => /preview|image|cover/i.test(key) && typeof value === 'string' && /^https?:\/\//.test(value) && /\.(png|jpe?g|gif|webp)(\?|$)/i.test(value));
+    if (preview) { const image = document.createElement('img'); image.src = preview[1]; image.alt = it.name; image.loading = 'lazy'; image.style.cssText = 'max-width:128px;max-height:128px'; b.prepend(image); }
+    else if (!clockResources.has(it.id)) { const missing = document.createElement('small'); missing.textContent = 'Preview not supplied by API'; b.append(missing); }
     b.onclick = () => { $('clockId').value = it.id; applyFace(it.id); };
-    box.append(b);
+    const wrapper = document.createElement('div'); wrapper.append(b);
+    const resource = clockResources.get(it.id);
+    if (resource && typeof TG !== 'undefined') {
+      const image = document.createElement('img'); image.style.cssText = 'width:128px;height:128px;object-fit:contain;image-rendering:pixelated'; image.alt = 'Original clock resource';
+      TG.plugin('gallery').api('/preview?fileId=' + encodeURIComponent(resource)).then(asset => { if (asset.status === 'decoded') image.src = asset.previewUrl; }).catch(() => {}); b.prepend(image);
+      const importButton = document.createElement('button'); importButton.textContent = 'Import graphical resource';
+      importButton.onclick = async () => { try { const asset = await TG.plugin('gallery').api('/import', { metadata: { FileId: resource, FileName: it.name, ClockId: it.id, source: 'clock-face-resource' } }); log(asset.status === 'decoded' ? 'Clock graphics imported to Divoom Gallery library.' : 'Original saved; format could not be decoded: ' + asset.error, asset.status === 'decoded' ? 'o' : 'e'); document.querySelector('#gallery-refresh')?.click(); } catch (error) { log(error.message, 'e'); } };
+      wrapper.append(importButton);
+    }
+    box.append(wrapper);
   }
   if (items.length >= 30) {
     const more = document.createElement('button');
@@ -759,7 +780,7 @@ async function perScreen(build) {
   if (!needSel()) return;
   const p = presetId();
   if (p === undefined) return log('Use "Find on network" so the independent presets can load.', 'e');
-  await cmd({ Command: 'Channel/Set5LcdChannelType', ChannelType: 1, LcdIndependence: p }, true);
+  if (hardware !== 402) await cmd({ Command: 'Channel/Set5LcdChannelType', ChannelType: 1, LcdIndependence: p }, true);
   for (const i of sel()) await cmd({ ...build(i), LcdIndependence: p });
 }
 $('applyEq').onclick = () => perScreen(i => ({ Command: 'Channel/SetEqPosition', EqPosition: Number($('eqPos').value), LcdIndex: i }));
@@ -1190,7 +1211,7 @@ window.addEventListener('load', async () => {
   await pollEngine();
   const cur = unitsList.find(u => u.id === unitId);
   if (cur && cur.ip) selectUnit(cur.id);
-  else if ($('ip').value) { if (deviceId) loadPresets(); $('connect').click(); }
+  else if ($('ip').value && deviceId) loadPresets();
   else $('discover').click();
 });
 </script>
@@ -1199,6 +1220,7 @@ window.addEventListener('load', async () => {
 <script src="effects.js"></script>
 <script src="banner.js"></script>
 <script src="scenes.js"></script>
+<script src="navigation.js"></script>
 <script src="plugins.js"></script>
 <script src="buttons.js"></script>
 </body>

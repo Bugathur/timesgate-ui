@@ -1,0 +1,11 @@
+http:
+  routers:
+    divoom:
+      rule: Host(`divoom.giga`)
+      entryPoints: [web]
+      service: divoom
+  services:
+    divoom:
+      loadBalancer:
+        servers:
+          - url: http://SERVER_LAN_IP:47802

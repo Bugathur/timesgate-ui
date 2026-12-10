@@ -1,5 +1,7 @@
 # TimesGate controller
 
+Fork deployment and Hardware 402 changes: [Docker and screen assignments](docs/deployment.md).
+
 A web controller for the [Divoom Times Gate](https://divoom.com/) (five 128×128 screens), running
 as a small Node server on your own network. Use it from a PC or phone browser, and it keeps
 working with the page closed.
@@ -435,3 +437,7 @@ The dependencies are also permissively licensed: `@napi-rs/canvas` (MIT, bundles
 `node-hid` (MIT/X11, with hidapi used under its BSD licence), `node-addon-api` and
 `pkg-prebuilds` (MIT). ffmpeg and arecord are separate programs. They are not included and are
 only run when needed.
+
+## Divoom Gallery in this fork
+
+Browse original images and animations, import into a persistent local library, choose a GIF background for native compositions, or use imported frames through the existing plugin SDK. Includes servoom's existing binary/layer decoders inside the same container. See [Gallery and media library](docs/gallery.md).

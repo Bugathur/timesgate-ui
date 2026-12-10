@@ -1,0 +1,4 @@
+<p>Select different imported images or animations for a shared HTTP metric's idle, active and error states. The existing server renderer and screen assignments are used; unchanged state animations are not uploaded again.</p>
+<div class="row"><label>Shared source ID <input id="media-state-source"></label><label>Poll interval (ms)<input id="media-state-every" type="number" min="1000" value="10000"></label><label>Idle value <input id="media-state-idleValue" value="0"></label><label>Error value <input id="media-state-errorValue" value="error"></label></div>
+<div class="row"><label>Idle <select id="media-state-idle"></select></label><label>Active <select id="media-state-active"></select></label><label>Error <select id="media-state-error"></select></label><button id="media-state-refresh">Reload library</button><button id="media-state-save">Save settings</button></div>
+<p id="media-state-status" class="hint"></p><div data-tg-controls></div>

@@ -1,0 +1,66 @@
+/* Navigation only changes visibility: plugin lifecycles remain on the server. */
+(() => {
+  const groups = ['Экраны', 'Контент', 'Плагины', 'Устройство', 'Настройки'];
+  const header = document.querySelector('header');
+  const connection = header.querySelector('.row');
+  const device = document.createElement('section');
+  device.id = 'device-connection'; device.className = 'wide';
+  device.innerHTML = '<h2>Подключение устройства</h2>';
+  device.append(connection); document.querySelector('main').prepend(device);
+  const controls = document.querySelector('#assignment-status').nextElementSibling;
+  const status = document.createElement('div'); status.className = 'navigation-status';
+  status.append(document.querySelector('#assignment-status'), controls); header.append(status);
+  const nav = document.createElement('nav'); nav.className = 'navigation'; nav.setAttribute('aria-label', 'Разделы приложения');
+  const tabs = document.createElement('div'); tabs.className = 'navigation-tabs';
+  const select = document.createElement('select'); select.setAttribute('aria-label', 'Раздел');
+  const search = document.createElement('input'); search.type = 'search'; search.placeholder = 'Найти раздел или плагин…'; search.setAttribute('aria-label', search.placeholder);
+  const screenPicker = document.createElement('div'); screenPicker.className = 'navigation-screens'; screenPicker.textContent = 'Целевые экраны: ';
+  for (let i = 0; i < 5; i++) { const button = document.createElement('button'); button.textContent = i + 1; button.onclick = () => document.querySelector('#gate').children[i].click(); screenPicker.append(button); }
+  const syncScreens = () => screenPicker.querySelectorAll('button').forEach((b, i) => { const checked = document.querySelector('#gate').children[i]?.classList.contains('sel'); b.classList.toggle('primary', checked); b.setAttribute('aria-pressed', String(checked)); });
+  new MutationObserver(syncScreens).observe(document.querySelector('#gate'), { subtree: true, attributes: true, attributeFilter: ['class'] }); syncScreens();
+  nav.append(tabs, select, search, screenPicker); header.insertBefore(nav, status);
+  const breadcrumb = document.createElement('p'); breadcrumb.className = 'navigation-caption'; nav.append(breadcrumb);
+  let sections = [], active = localStorage.getItem('tg-navigation') || '', group = groups[0];
+  function category(sec) {
+    const title = sec.querySelector('h2')?.textContent.trim();
+    if (['plugin-gallery', 'plugin-native'].includes(sec.id)) return 'Контент';
+    if (sec.id.startsWith('plugin-')) return 'Плагины';
+    if (['Screens', 'Scenes'].includes(title)) return 'Экраны';
+    if (['Clock faces', 'Picture', 'Animated GIF', 'Text', 'Text banner'].includes(title)) return 'Контент';
+    if (['Display', 'Effects', 'Visualizer', 'Microphone', 'Tools', 'Подключение устройства'].includes(title)) return 'Устройство';
+    return 'Настройки';
+  }
+  function show(id, persist = true) {
+    const sec = sections.find(s => s.id === id); if (!sec) return;
+    active = id; group = category(sec);
+    sections.forEach(s => s.classList.toggle('navigation-hidden', s !== sec));
+    if (persist) localStorage.setItem('tg-navigation', id);
+    refresh();
+  }
+  function refresh() {
+    tabs.replaceChildren();
+    for (const name of groups) {
+      const button = document.createElement('button'); button.textContent = name;
+      button.className = name === group ? 'primary' : ''; button.setAttribute('aria-pressed', String(name === group));
+      button.onclick = () => { search.value = ''; show(sections.find(s => category(s) === name)?.id); };
+      tabs.append(button);
+    }
+    const query = search.value.trim().toLocaleLowerCase();
+    const matches = sections.filter(s => query ? (s.querySelector('h2')?.textContent + ' ' + category(s)).toLocaleLowerCase().includes(query) : category(s) === group);
+    select.replaceChildren();
+    if (query) { const option = new Option('Результаты поиска — выберите раздел', ''); select.add(option); }
+    for (const sec of matches) select.add(new Option((query ? category(sec) + ' / ' : '') + sec.querySelector('h2').textContent.trim(), sec.id));
+    select.value = matches.some(s => s.id === active) ? active : '';
+    breadcrumb.textContent = query ? `Найдено: ${matches.length}` : `${group} / ${sections.find(s => s.id === active)?.querySelector('h2')?.textContent || ''}`;
+  }
+  function scan() {
+    sections = [...document.querySelectorAll('main section')].filter(s => s.parentElement.matches('main, #pluginPanels'));
+    sections.forEach((s, i) => { if (!s.id) s.id = 'view-' + s.querySelector('h2')?.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + i; });
+    show(sections.some(s => s.id === active) ? active : sections.find(s => s.querySelector('h2')?.textContent === 'Screens')?.id, false);
+  }
+  select.onchange = () => { if (select.value) { const id = select.value; search.value = ''; show(id); } };
+  search.oninput = refresh;
+  window.TGNavigation = { open: id => { search.value = ''; scan(); show(id); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
+  new MutationObserver(scan).observe(document.querySelector('#pluginPanels'), { childList: true });
+  scan();
+})();
