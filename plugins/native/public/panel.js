@@ -151,7 +151,7 @@
     const layout = document.createElement('fieldset'); layout.append(text('legend', 'Расположение, пиксели')); const position = document.createElement('div'); position.className = 'ne-grid'; layout.append(position); root.append(layout);
     for (const [field, title] of [['x','По горизонтали'],['y','По вертикали'],['TextWidth','Ширина области'],['Textheight','Высота области']]) inputField(position, field, title, item, null, { min: field.startsWith('Text') ? 1 : 0, max:128 });
     const extra = document.createElement('details'); extra.append(text('summary', 'Движение текста и ID')); root.append(extra);
-    inputField(extra, 'dir', 'Направление движения', item, [[0,'Без прокрутки'],[1,'Влево'],[2,'Вправо'],[3,'Режим 3']]);
+    inputField(extra, 'dir', 'Направление движения', item, [[0,'Влево'],[1,'Вправо'],[2,'Режим прошивки 2'],[3,'Режим прошивки 3']]);
     inputField(extra, 'speed', 'Скорость (0–100)', item, null, { min:0, max:100 }); inputField(extra, 'TextId', 'ID элемента (0–39)', item, null, { min:0, max:39 });
   }
   function list() {
