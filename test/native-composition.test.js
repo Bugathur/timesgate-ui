@@ -21,8 +21,14 @@ test('native documents diff TextIds independently and portable bundles retain lo
   const item = id => ({ TextId: id, type: 22, x: 0, y: id * 20, font: 4, TextWidth: 128, Textheight: 16, dir: 0, speed: 100, align: 3, color: '#ffffff', TextString: `Text ${id}` });
   const document = { Command: 'Draw/SendHttpItemList', LcdIndex: 2, NewFlag: 1, BackgroudGif: process.env.TG_RESOURCE_BASE_URL + '/uploads/background.gif', ItemList: [item(0), item(1)] };
   const apply = () => impl.routes['POST /apply']({ local: true, unit: 'mock', body: { id: 'example', document } });
-  impl.routes['POST /save']({ local: true, body: { id: 'example', document: structuredClone(document) } });
+  impl.routes['POST /save']({ local: true, body: { id: 'example', name: 'Панель CPU — сервер', document: structuredClone(document) } });
   assert.deepEqual(settings.compositions.example, document);
+  assert.deepEqual(impl.routes['POST /validate']({ local: true, body: document }), document);
+  assert.throws(() => impl.routes['POST /validate']({ local: true, body: { wrong: 'document' } }), error => error.status === 400);
+  assert.deepEqual(settings.compositions.example, document, 'invalid import validation leaves saved data untouched');
+  assert.equal(impl.routes['GET /config']({ local: true }).names.example, 'Панель CPU — сервер');
+  const restarted = factory({ settings: JSON.parse(JSON.stringify(settings)), save() {} });
+  assert.equal(restarted.routes['GET /config']({ local: true }).names.example, 'Панель CPU — сервер');
   await apply(); assert.equal(commands[0].NewFlag, 1);
   assert.deepEqual(await apply(), { unchanged: true }); assert.equal(commands.length, 1);
   unit.rt.generation++; // Another screen's assignment changed; this screen remains native.
@@ -41,6 +47,12 @@ test('native documents diff TextIds independently and portable bundles retain lo
   const restored = impl.routes['POST /import']({ local: true, body: bundle });
   assert.ok(restored.BackgroudGif.startsWith(process.env.TG_RESOURCE_BASE_URL));
   assert.deepEqual(fs.readFileSync(path.join(dir, new URL(restored.BackgroudGif).pathname.split('/').pop())), bytes);
+  const backgroundOnly = { ...structuredClone(document), NewFlag: 1, ItemList: [] };
+  const backgroundResult = await impl.routes['POST /apply']({ local: true, unit: 'mock', body: { id: 'background', document: backgroundOnly } });
+  assert.equal(backgroundResult.ReturnCode, 0);
+  assert.deepEqual(commands.at(-1), { Command: 'Device/PlayGif', LcdArray: [0,0,1,0,0], FileName: [backgroundOnly.BackgroudGif] });
+  assert.equal(unit.screenContent[2].type, 'gif');
+  assert.equal(unit.screenContent[1].type, 'unchanged');
   const external = structuredClone(document); external.BackgroudGif = 'http://other.example/uploads/background.gif';
   assert.deepEqual(impl.routes['POST /bundle']({ local: true, body: { document: external } }).resources, {});
 });

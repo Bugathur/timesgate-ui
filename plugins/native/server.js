@@ -2,6 +2,8 @@
 module.exports = tg => {
   tg.settings.compositions ||= {};
   tg.settings.sources ||= {};
+  tg.settings.names ||= {};
+  tg.settings.sourceNames ||= {};
   const cache = new Map(), pending = new Map(), applied = new Map();
   const responses = new Map(), requests = new Map(), testing = new Map(), nextPoll = new Map();
   const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -53,9 +55,11 @@ module.exports = tg => {
     }
   });
   function validate(doc) {
+    if (!doc || typeof doc !== 'object') throw new Error('Invalid native command');
     if (doc.Command !== 'Draw/SendHttpItemList' || ![0, 1].includes(doc.NewFlag) || !Number.isInteger(doc.LcdIndex) || doc.LcdIndex < 0 || doc.LcdIndex > 4) throw new Error('Invalid native command');
     if (doc.BackgroudGif) { const url = new URL(doc.BackgroudGif); if (url.protocol !== 'http:' || url.username || url.password) throw new Error('Background requires device-accessible HTTP'); }
-    if (!Array.isArray(doc.ItemList) || doc.ItemList.length < 1 || doc.ItemList.length > 40) throw new Error('Expected 1–40 elements');
+    if (!Array.isArray(doc.ItemList) || doc.ItemList.length > 40) throw new Error('Expected 0–40 elements');
+    if (!doc.ItemList.length && doc.NewFlag !== 1) throw new Error('Empty partial update');
     const ids = new Set();
     for (const item of doc.ItemList) {
       if (!Number.isInteger(item.TextId) || item.TextId < 0 || item.TextId > 39 || ids.has(item.TextId)) throw new Error('Invalid or duplicate TextId');
@@ -90,7 +94,7 @@ module.exports = tg => {
         return response.json();
       },
       'GET /config': ctx => { admin(ctx); return { ...tg.settings, resourceBase: process.env.TG_RESOURCE_BASE_URL || '' }; },
-      'POST /source': ctx => { admin(ctx); const id = validId(ctx.body.id); tg.settings.sources[id] = ctx.body.source; cache.delete(id); nextPoll.delete(id); tg.save(); return { ok: true }; },
+      'POST /source': ctx => { admin(ctx); const id = validId(ctx.body.id); tg.settings.sources[id] = ctx.body.source; if (typeof ctx.body.name === 'string') tg.settings.sourceNames[id] = ctx.body.name.slice(0, 64); cache.delete(id); nextPoll.delete(id); tg.save(); return { ok: true }; },
       'POST /test': async ctx => {
         admin(ctx); if (!ctx.body.source) return sample(validId(ctx.body.id), true);
         const id = '__test_' + crypto.randomBytes(8).toString('hex'); testing.set(id, ctx.body.source);
@@ -114,8 +118,9 @@ module.exports = tg => {
         }
         return values;
       },
-      'POST /save': ctx => { admin(ctx); tg.settings.compositions[validId(ctx.body.id)] = validate(ctx.body.document); tg.save(); return { ok: true }; },
-      'POST /delete': ctx => { admin(ctx); delete tg.settings.compositions[validId(ctx.body.id)]; tg.save(); return { ok: true }; },
+      'POST /validate': ctx => { admin(ctx); try { return validate(ctx.body); } catch (error) { throw Object.assign(error, { status: 400 }); } },
+      'POST /save': ctx => { admin(ctx); const id = validId(ctx.body.id); tg.settings.compositions[id] = validate(ctx.body.document); if (typeof ctx.body.name === 'string') tg.settings.names[id] = ctx.body.name.slice(0, 64); tg.save(); return { ok: true }; },
+      'POST /delete': ctx => { admin(ctx); delete tg.settings.compositions[validId(ctx.body.id)]; delete tg.settings.names[ctx.body.id]; tg.save(); return { ok: true }; },
       'POST /bundle': ctx => {
         admin(ctx); const doc = structuredClone(validate(ctx.body.document));
         const resources = {};
@@ -161,6 +166,12 @@ module.exports = tg => {
         const unit = engine.unit(ctx.unit);
         if (unit.hardware !== 402) throw new Error('Native editor currently targets Hardware 402');
         const key = unit.id + ':' + doc.LcdIndex;
+        if (!doc.ItemList.length) {
+          const result = await unit.send({ Command: 'Device/PlayGif', LcdArray: [0,1,2,3,4].map(screen => screen === doc.LcdIndex ? 1 : 0), FileName: [doc.BackgroudGif] }, true);
+          if (!result.cancelled) unit.rememberContent([doc.LcdIndex], { type: 'gif', name: ctx.body.id || 'Оформление', document: doc });
+          applied.delete(key); return result;
+        }
+
         const entry = applied.get(key);
         const current = unit.screenContent[doc.LcdIndex];
         const previous = current?.type === 'native' && entry && JSON.stringify(current.document) === JSON.stringify(entry.document) ? entry.document : null;

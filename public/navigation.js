@@ -9,7 +9,10 @@
   device.append(connection); document.querySelector('main').prepend(device);
   const controls = document.querySelector('#assignment-status').nextElementSibling;
   const status = document.createElement('div'); status.className = 'navigation-status';
-  status.append(document.querySelector('#assignment-status'), controls); header.append(status);
+  const screenStatus = document.createElement('details'); screenStatus.className = 'navigation-screen-status';
+  const screenSummary = document.createElement('summary'); screenSummary.textContent = 'Состояние экранов'; screenStatus.append(screenSummary, document.querySelector('#assignment-status'));
+  const narrow = matchMedia('(max-width:700px)'); const compactStatus = () => { screenStatus.open = !narrow.matches; }; compactStatus(); narrow.addEventListener('change', compactStatus);
+  status.append(screenStatus, controls); header.append(status);
   const nav = document.createElement('nav'); nav.className = 'navigation'; nav.setAttribute('aria-label', 'Разделы приложения');
   const tabs = document.createElement('div'); tabs.className = 'navigation-tabs';
   const select = document.createElement('select'); select.setAttribute('aria-label', 'Раздел');
@@ -23,17 +26,18 @@
   let requested = /^#[\w-]+$/.test(location.hash) ? location.hash.slice(1) : localStorage.getItem('tg-navigation') || '';
   let sections = [], active = requested, group = groups[0];
   function category(sec) {
-    const title = sec.querySelector('h2')?.textContent.trim();
+    if (sec.dataset.navigationGroup) return sec.dataset.navigationGroup;
+    const title = window.TGI18n.originalText(sec.querySelector('h2')).trim();
     if (['plugin-gallery', 'plugin-native'].includes(sec.id)) return 'Контент';
     if (sec.id.startsWith('plugin-')) return 'Плагины';
     if (['Screens', 'Scenes'].includes(title)) return 'Экраны';
-    if (['Clock faces', 'Picture', 'Animated GIF', 'Text', 'Text banner'].includes(title)) return 'Контент';
+    if (['Clock faces', 'Picture', 'Animated GIF', 'Text', 'Text banner', 'Панорамное изображение'].includes(title)) return 'Контент';
     if (['Display', 'Effects', 'Visualizer', 'Microphone', 'Tools', 'Подключение устройства'].includes(title)) return 'Устройство';
     return 'Настройки';
   }
   function show(id, persist = true) {
     const sec = sections.find(s => s.id === id); if (!sec) return;
-    active = id; group = category(sec);
+    active = id; group = category(sec); screenPicker.hidden = id === 'plugin-native';
     sections.forEach(s => s.classList.toggle('navigation-hidden', s !== sec));
     if (persist) { requested = ''; localStorage.setItem('tg-navigation', id); }
     refresh();
@@ -56,15 +60,17 @@
   }
   function scan() {
     sections = [...document.querySelectorAll('main section')].filter(s => s.parentElement.matches('main, #pluginPanels'));
-    sections.forEach((s, i) => { if (!s.id) s.id = 'view-' + s.querySelector('h2')?.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + i; });
+    sections.forEach((s, i) => { if (!s.id) s.id = 'view-' + window.TGI18n.originalText(s.querySelector('h2')).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + i; });
     const restored = sections.find(s => s.id === requested);
     if (restored) { active = restored.id; requested = ''; }
-    show(sections.some(s => s.id === active) ? active : sections.find(s => s.querySelector('h2')?.textContent === 'Screens')?.id, false);
+    show(sections.some(s => s.id === active) ? active : sections.find(s => window.TGI18n.originalText(s.querySelector('h2')) === 'Screens')?.id, false);
   }
   select.onchange = () => { if (select.value) { const id = select.value; search.value = ''; show(id); } };
   search.oninput = refresh;
   window.TGNavigation = { open: id => { search.value = ''; scan(); show(id); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
   new MutationObserver(scan).observe(document.querySelector('#pluginPanels'), { childList: true });
   window.addEventListener('hashchange', () => { if (/^#[\w-]+$/.test(location.hash)) { requested = location.hash.slice(1); scan(); } });
+  window.addEventListener('tg-language-ready', refresh);
+  window.addEventListener('tg-navigation-updated', scan);
   scan();
 })();

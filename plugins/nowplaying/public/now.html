@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
@@ -75,6 +75,7 @@
     .clock { display: none; }
   }
 </style>
+<script src="/i18n.js"></script>
 </head>
 <body>
 <div class="bg" id="bgA"></div><div class="bg" id="bgB"></div>
@@ -187,9 +188,9 @@
   function tick() {
     const now = new Date();
     dim();
-    const hm = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const hm = now.toLocaleTimeString('ru-RU', { hour: 'numeric', minute: '2-digit' });
     $('clock').textContent = hm; $('bigClock').textContent = hm;
-    $('date').textContent = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+    $('date').textContent = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
     show($('clock'), !!(d && d.source));
     const p = $('progress');
     if (!d || !d.title || d.progressMs == null || !d.durationMs) return show(p, false);

@@ -16,9 +16,9 @@ function btOptions(actions, selected) {
   const groups = {};
   for (const a of actions) {
     const g = groups[a.plugin] || (groups[a.plugin] = document.createElement('optgroup'));
-    g.label = a.plugin === 'core' ? 'Built in' : a.label.split(':')[0];
+    g.label = window.TGI18n.t(a.plugin === 'core' ? 'Built in' : a.label.split(':')[0]);
     const o = document.createElement('option');
-    o.value = a.id; o.textContent = a.label;  // the full "Plugin: action" label, since a closed select shows only this text
+    o.value = a.id; o.textContent = a.plugin === 'core' ? window.TGI18n.t(a.label) : a.label.split(':').map(part => window.TGI18n.t(part.trim())).join(': ');  // the full "Plugin: action" label, since a closed select shows only this text
     g.append(o);
   }
   Object.values(groups).forEach(g => sel.append(g));
@@ -33,12 +33,12 @@ function btOptions(actions, selected) {
 const btOrder = id => (id[0] === 'b' ? 'z' : 'a') + id.replace(/\d+/g, n => n.padStart(3, '0'));
 
 function btDraw(d) {
-  $('btStatus').textContent = 'USB: ' + (!d.available ? 'button support is not installed (npm install node-hid).'
-    : d.connected ? `connected: ${d.device.name}.` : (d.error ? d.error[0].toLowerCase() + d.error.slice(1) + '.' : 'no button box found.'));
+  $('btStatus').textContent = 'USB: ' + (!d.available ? 'поддержка кнопок не установлена (npm install node-hid).'
+    : d.connected ? `подключено: ${d.device.name}.` : (d.error ? window.TGI18n.t(d.error) + '.' : 'блок кнопок не найден.'));
   const w = d.wifi || {}, ago = w.seen ? Math.round((Date.now() - w.seen) / 1000) : null;
-  $('btWifi').textContent = 'Wi-Fi box: ' + (!w.hasKey ? 'no key yet. Create one for it to use.'
-    : w.connected ? `connected (${w.ip}), last heard ${ago} s ago.`
-    : w.seen ? `not connected (last heard ${new Date(w.seen).toLocaleTimeString()}).` : 'not connected.');
+  $('btWifi').textContent = 'Блок Wi-Fi: ' + (!w.hasKey ? 'ключ не создан. Создайте ключ для подключения.'
+    : w.connected ? `подключён (${w.ip}), ответ ${ago} с назад.`
+    : w.seen ? `не подключён (последний ответ ${new Date(w.seen).toLocaleTimeString('ru-RU')}).` : 'не подключён.');
   $('btWifiKey').textContent = w.hasKey ? 'New key' : 'Create key';
   $('btWifiForget').hidden = !w.hasKey;
   if (d.devices && d.devices.length > 1) {
@@ -108,7 +108,7 @@ $('btSelected').onchange = () => btCall({ selected: $('btSelected').value }).the
 $('btSwFlash').onchange = () =>
   btCall({ switchFlash: $('btSwFlash').checked }).then(btDraw).catch(e => log('Buttons: ' + e.message, 'e'));
 $('btWifiKey').onclick = async () => {
-  if ($('btWifiKey').textContent === 'New key' && !confirm('Make a new key? The Wi-Fi box stops working until it has the new one.')) return;
+  if (window.TGI18n.originalText($('btWifiKey')) === 'New key' && !confirm('Make a new key? The Wi-Fi box stops working until it has the new one.')) return;
   try {
     const d = await btCall({ wifiKey: true });
     btDraw(d);
@@ -132,3 +132,5 @@ onEngineState(s => {
   }
   if (typeof s.brightness === 'number' && document.activeElement !== $('bright')) { $('bright').value = s.brightness; $('brightVal').textContent = s.brightness; }
 });
+
+window.addEventListener('tg-language-ready', () => { btKnown = ''; btCall().then(btDraw).catch(() => {}); });

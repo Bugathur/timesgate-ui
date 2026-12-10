@@ -1,1 +1,1 @@
-{"id":"native","name":"Native compositions & HTTP sources","version":"1.0.0","panel":"panel.html","scripts":["panel.js"],"order":5}
+{"id":"native","name":"Редактор оформлений","version":"1.0.0","panel":"panel.html","scripts":["panel.js"],"order":5}

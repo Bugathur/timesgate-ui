@@ -66,7 +66,7 @@ async function applyScene(sc) {
 }
 
 function saveCurrentScene() {
-  const name = prompt('Name for this scene?', 'My scene');
+  const name = prompt('Name for this scene?', 'Моя сцена');
   if (!name) return;
   const scene = { name, brightness: Number($('bright').value), lights: lastLights, content: lastContent };
   if (!scene.content) $('sceneStatus').textContent = 'Saved. (Pictures and GIF files can\'t be stored in a scene, so the screens are left as they are.)';
@@ -83,6 +83,7 @@ function drawScenes() {
     wrap.className = 'scene';
     const b = document.createElement('button');
     b.textContent = sc.name;
+    if (custom) b.translate = false;
     b.title = describeScene(sc);
     b.onclick = () => applyScene(sc);
     wrap.append(b);

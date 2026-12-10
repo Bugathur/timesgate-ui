@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TimesGate Control</title>
+<title>TimesGate Controller</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <script>
   // Appearance: 'light' or 'dark' if chosen on the page (Settings → This page), otherwise follow the device.
@@ -148,13 +148,15 @@
   @media (max-width: 520px) { header { padding: 12px 16px; } .gate { gap: 6px; } }
 </style>
 <link rel="stylesheet" href="navigation.css">
+<link rel="stylesheet" href="ui.css">
+<script src="/i18n.js"></script>
 </head>
 <body>
 <div id="assignment-status" style="padding:8px"></div>
 <div style="padding:8px"><button onclick="engineCall('options',{pauseTransport:true})">Pause device output</button> <button onclick="engineCall('options',{resumeTransport:true})">Resume device output</button></div>
 
 <header>
-  <h1><a href="https://github.com/imapping/timesgate-controller" target="_blank" rel="noopener" title="TimesGate controller on GitHub">Times<span>Gate</span> Control</a></h1>
+  <h1 translate="no"><a href="https://github.com/imapping/timesgate-controller" target="_blank" rel="noopener" title="TimesGate controller on GitHub">Times<span>Gate</span> Управление</a></h1>
   <div class="row" style="margin:0">
     <select id="unitSel" hidden aria-label="Which Times Gate" title="Which Times Gate this page controls" style="font-weight:600"></select>
     <input type="text" id="ip" placeholder="Device IP" size="13" aria-label="Device IP">
@@ -309,7 +311,7 @@
 
   <section>
     <h2>Text</h2>
-    <div class="row"><input type="text" id="text" class="grow" value="Hello!" maxlength="500"></div>
+    <div class="row"><input type="text" id="text" class="grow" value="Привет!" maxlength="500"></div>
     <div class="row">
       <input type="color" id="textColor" value="#ffcc00">
       <label>Font</label><input type="number" id="font" value="4" min="0" max="7" style="width:56px">
@@ -466,7 +468,7 @@ let unitId = store.get('unit') || null, unitsList = [];
 let deviceId = Number(store.get('deviceId')) || null;
 let hardware = Number(store.get('hardware')) || 400;
 const revision = document.createElement('select'); revision.id = 'hardwareRevision'; revision.innerHTML = '<option value="400">Hardware 400</option><option value="402">Hardware 402</option>'; revision.value = hardware; $('ip').after(revision); revision.onchange = () => { hardware = Number(revision.value); store.set('hardware', hardware); };
-let selected = new Set(JSON.parse(store.get('sel') || '[0,1,2,3,4]'));
+let selected = new Set(JSON.parse(store.get('sel') || '[0]'));
 // What's currently on the screens and lights, so it can be saved as a scene.
 let lastContent = null, lastLights = null;
 $('ip').value = store.get('ip') || '';
@@ -476,7 +478,7 @@ $('token').value = store.get('token') || '';
 function log(msg, cls) {
   const line = document.createElement('div');
   if (cls) line.className = cls;
-  line.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  line.textContent = new Date().toLocaleTimeString('ru-RU') + '  ' + msg;
   $('log').prepend(line);
 }
 function setStatus(state, text) {
@@ -489,7 +491,21 @@ function setStatus(state, text) {
 // so changes made from another browser show up too.
 const engineListeners = [];
 const onEngineState = fn => engineListeners.push(fn);
-function applyEngineState(s) { const status = document.getElementById('assignment-status'); if (status) status.textContent = (s.screenContent || []).map((c, i) => `${i+1}: ${c.plugin || c.type}${s.automatic?.[i] ? ' (auto)' : ''}`).join(' · ') + (s.transport?.paused ? ' | OUTPUT PAUSED' : ''); engineListeners.forEach(fn => { try { fn(s); } catch {} }); }
+function applyEngineState(s) {
+  const status = document.getElementById('assignment-status');
+  if (status) {
+    status.replaceChildren(...(s.screenContent || []).map((content, i) => {
+      const item = document.createElement('span');
+      const names = { unchanged: 'Без назначения', native: 'Оформление', gif: 'Анимация', clock: 'Циферблат', image: 'Изображение', plugin: 'Плагин' };
+      const pluginName = content.plugin && document.querySelector('#plugin-' + CSS.escape(content.plugin) + ' h2')?.textContent;
+      item.textContent = `${i + 1} · ${pluginName || content.name || names[content.type] || 'Без назначения'}${s.automatic?.[i] ? ' ↻' : ''}`; return item;
+    }));
+    if (s.transport?.paused) { const paused = document.createElement('span'); paused.className = 'paused'; paused.textContent = 'Отправка приостановлена'; status.append(paused); }
+  }
+  const pause = document.querySelector('button[onclick*=pauseTransport]'), resume = document.querySelector('button[onclick*=resumeTransport]');
+  if (pause) pause.hidden = !!s.transport?.paused; if (resume) resume.hidden = !s.transport?.paused;
+  engineListeners.forEach(fn => { try { fn(s); } catch {} });
+}
 async function engineCall(what, body = {}) {
   const r = await fetch('/api/engine/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ unit: unitId, ...body }) });
   const d = await r.json();
@@ -715,6 +731,7 @@ $('indepMode').onclick = () => {
 let facePage = 1;
 $('faceSource').onchange = () => { facePage = 1; };
 $('loadFaces').onclick = async () => {
+  try {
   const src = $('faceSource').value, whole = src === 'whole';
   const box = $('faces');
   box.innerHTML = '<div class="hint" style="padding:10px">Loading…</div>';
@@ -739,18 +756,20 @@ $('loadFaces').onclick = async () => {
     const b = document.createElement('button');
     b.innerHTML = '<span></span> <small></small>';
     b.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;min-height:110px';
-    b.firstChild.textContent = it.name; b.lastChild.textContent = '#' + it.id + ' · ' + (whole ? '5 screens' : src === 'assigned' ? 'assigned resource' : src.slice(5));
+    b.title = 'Установить на ' + (whole ? 'все пять экранов' : 'выбранные экраны');
+    b.firstChild.textContent = it.name; b.firstChild.translate = false; b.lastChild.textContent = '#' + it.id + ' · ' + (whole ? '5 screens' : src === 'assigned' ? 'assigned resource' : src.slice(5));
     const preview = Object.entries(it.raw || {}).find(([key, value]) => /preview|image|cover/i.test(key) && typeof value === 'string' && /^https?:\/\//.test(value) && /\.(png|jpe?g|gif|webp)(\?|$)/i.test(value));
     if (preview) { const image = document.createElement('img'); image.src = preview[1]; image.alt = it.name; image.loading = 'lazy'; image.style.cssText = 'max-width:128px;max-height:128px'; b.prepend(image); }
     else if (!clockResources.has(it.id)) { const missing = document.createElement('small'); missing.textContent = 'Preview not supplied by API'; b.append(missing); }
-    b.onclick = () => { $('clockId').value = it.id; applyFace(it.id); };
+    b.onclick = async () => { $('clockId').value = it.id; b.disabled = true; try { await applyFace(it.id); log('Циферблат установлен: ' + it.name, 'o'); } catch (error) { log(error.message, 'e'); } finally { b.disabled = false; } };
+    const action = document.createElement('strong'); action.textContent = whole ? 'Установить на все экраны' : 'Установить на выбранные'; action.style.cssText = 'font-size:12px;color:var(--accent);margin-top:4px'; b.append(action);
     const wrapper = document.createElement('div'); wrapper.append(b);
     const resource = clockResources.get(it.id);
     if (resource && typeof TG !== 'undefined') {
       const image = document.createElement('img'); image.style.cssText = 'width:128px;height:128px;object-fit:contain;image-rendering:pixelated'; image.alt = 'Original clock resource';
       TG.plugin('gallery').api('/preview?fileId=' + encodeURIComponent(resource)).then(asset => { if (asset.status === 'decoded') image.src = asset.previewUrl; }).catch(() => {}); b.prepend(image);
       const importButton = document.createElement('button'); importButton.textContent = 'Import graphical resource';
-      importButton.onclick = async () => { try { const asset = await TG.plugin('gallery').api('/import', { metadata: { FileId: resource, FileName: it.name, ClockId: it.id, source: 'clock-face-resource' } }); log(asset.status === 'decoded' ? 'Clock graphics imported to Divoom Gallery library.' : 'Original saved; format could not be decoded: ' + asset.error, asset.status === 'decoded' ? 'o' : 'e'); document.querySelector('#gallery-refresh')?.click(); } catch (error) { log(error.message, 'e'); } };
+      importButton.onclick = async () => { try { const asset = await TG.plugin('gallery').api('/import', { metadata: { FileId: resource, FileName: it.name, ClockId: it.id, source: 'clock-face-resource' } }); log(asset.status === 'decoded' ? 'Clock graphics imported to Divoom Gallery library.' : 'Original saved; format could not be decoded: ' + asset.error, asset.status === 'decoded' ? 'o' : 'e'); window.dispatchEvent(new Event('tg-media-changed')); } catch (error) { log(error.message, 'e'); } };
       wrapper.append(importButton);
     }
     box.append(wrapper);
@@ -761,6 +780,7 @@ $('loadFaces').onclick = async () => {
     more.onclick = () => { facePage++; $('loadFaces').click(); };
     box.append(more);
   }
+  } catch (error) { $('faces').textContent = 'Не удалось загрузить каталог: ' + (window.TGI18n?.t(error.message) || error.message); }
 };
 async function applyFace(id) {
   if ($('faceSource').value === 'whole') {
@@ -933,7 +953,7 @@ $('clearText').onclick = async () => {
 $('tLabel').value = store.get('tLabel') || '';
 $('tLabel').oninput = () => store.set('tLabel', $('tLabel').value);
 function showTimerInfo(t) {
-  $('tInfo').textContent = t ? `"${t.label}" flashes on screen 2 at ${new Date(t.endsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : '';
+  $('tInfo').textContent = t ? `"${t.label}" flashes on screen 2 at ${new Date(t.endsAt).toLocaleTimeString('ru-RU', { hour: 'numeric', minute: '2-digit' })}.` : '';
 }
 $('timerStart').onclick = async () => {
   const minute = Number($('tHr').value) * 60 + Number($('tMin').value), second = Number($('tSec').value);
@@ -1181,23 +1201,23 @@ function setGauge(id, label, value, { min = 0, max = 100, unit = '%', levels, wo
 async function showSystem() {
   try {
     const d = await (await fetch('/api/system')).json();
-    const dur = t => t >= 172800 ? Math.round(t / 86400) + ' days' : t >= 7200 ? Math.round(t / 3600) + ' hours' : Math.max(1, Math.round(t / 60)) + ' min';
-    const busy = ['light', 'busy', 'very busy', 'flat out'];
+    const dur = t => t >= 172800 ? Math.round(t / 86400) + ' дн.' : t >= 7200 ? Math.round(t / 3600) + ' ч' : Math.max(1, Math.round(t / 60)) + ' мин';
+    const busy = ['низкая загрузка', 'занят', 'высокая загрузка', 'полная загрузка'];
     // Always in this order; a gauge with no reading yet (or no sensor) is hidden.
     for (const [id, label, has] of [['cpu', 'CPU', d.cpu != null], ['proc', 'Controller', d.cpu != null], ['temp', 'Temperature', d.temp != null], ['mem', 'Memory', true]])
       gauge(id, label).hidden = !has;
     if (d.cpu != null) {
-      setGauge('cpu', 'CPU', d.cpu, { levels: [60, 80, 95], words: busy, detail: `all ${d.cores} cores` });
-      setGauge('proc', 'Controller', d.controllerCpu, { levels: [60, 80, 95], words: busy, detail: 'of one core' });
+      setGauge('cpu', 'CPU', d.cpu, { levels: [60, 80, 95], words: busy, detail: `все ${d.cores} ядер` });
+      setGauge('proc', 'Controller', d.controllerCpu, { levels: [60, 80, 95], words: busy, detail: 'одного ядра' });
     }
     if (d.temp != null)   // a Raspberry Pi starts slowing itself down at 80 °C
-      setGauge('temp', 'Temperature', d.temp, { min: 20, max: 90, unit: '°C', levels: [65, 75, 80], words: ['cool', 'warm', 'hot', 'too hot, slowing down'], detail: 'limit 80 °C' });
-    setGauge('mem', 'Memory', 100 * d.memUsedMB / d.memTotalMB, { levels: [75, 88, 95], words: ['plenty free', 'filling up', 'nearly full', 'full'],
-      detail: `${d.memUsedMB.toLocaleString()} of ${d.memTotalMB.toLocaleString()} MB` });
+      setGauge('temp', 'Temperature', d.temp, { min: 20, max: 90, unit: '°C', levels: [65, 75, 80], words: ['прохладно', 'тепло', 'горячо', 'перегрев, замедление'], detail: 'порог 80 °C' });
+    setGauge('mem', 'Memory', 100 * d.memUsedMB / d.memTotalMB, { levels: [75, 88, 95], words: ['много свободного места', 'заполняется', 'почти заполнена', 'заполнена'],
+      detail: `${d.memUsedMB.toLocaleString('ru-RU')} из ${d.memTotalMB.toLocaleString('ru-RU')} МБ` });
     $('sysInfo').textContent = [
       d.host + (d.platform === 'linux' ? '' : ' (' + d.platform + ')'),
-      `the controller uses ${d.controllerMB} MB`,
-      `up ${dur(d.uptimeS)}, the controller ${dur(d.runningS)}`,
+      `контроллер использует ${d.controllerMB} МБ`,
+      `работает ${dur(d.uptimeS)}, контроллер — ${dur(d.runningS)}`,
     ].join(' · ');
   } catch {}
 }
@@ -1223,5 +1243,6 @@ window.addEventListener('load', async () => {
 <script src="navigation.js"></script>
 <script src="plugins.js"></script>
 <script src="buttons.js"></script>
+<script src="ui.js"></script>
 </body>
 </html>

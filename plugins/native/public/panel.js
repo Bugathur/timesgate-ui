@@ -1,108 +1,218 @@
 (() => {
   const p = TG.plugin('native'), el = id => p.el('#native-' + id);
-  let config = {};
+  let config = { sources: {}, compositions: {}, names: {}, sourceNames: {} }, fonts = [], selected = 0, savedId = '', sourceId = '', dirty = false, values = {}, previewTimer, previewSerial = 0, previewKey = '', resourceList = [], sourceTarget = null;
+  const externalSources = new Set();
+  const types = ['Секунды', 'Минуты', 'Часы', 'До / после полудня', 'Время ЧЧ:ММ', 'Время ЧЧ:ММ:СС', 'Год', 'День', 'Месяц', 'Месяц и год', 'Месяц и день', 'Дата', 'День недели (2 буквы)', 'День недели (3 буквы)', 'День недели', 'Название месяца', 'Температура', 'Максимальная температура', 'Минимальная температура', 'Погода', 'Уровень шума', 'Текст', 'Метрика из HTTP'];
+  const initial = () => ({ Command: 'Draw/SendHttpItemList', LcdIndex: 0, NewFlag: 1, BackgroudGif: '', ItemList: [{ TextId: 0, type: 22, x: 0, y: 48, font: 4, TextWidth: 128, Textheight: 20, dir: 0, speed: 100, align: 3, color: '#ffffff', TextString: 'Ваш текст' }] });
   const documentValue = () => JSON.parse(el('json').value);
-  const run = fn => async () => { try { const result = await fn(); el('result').textContent = JSON.stringify(result ?? { ok: true }, null, 2); } catch (e) { el('result').textContent = e.message; } };
+  const userOption = (label, value) => { const option = new Option(label, value); option.translate = false; return option; };
+  const text = (tag, content, cls) => { const node = document.createElement(tag); node.textContent = content; if (cls) node.className = cls; return node; };
+  const notice = (message, error = false) => { el('result').hidden = !message; el('result').textContent = message; el('result').dataset.error = error; };
+  const run = (fn, success) => async event => {
+    const button = event?.currentTarget?.tagName === 'BUTTON' ? event.currentTarget : null;
+    if (button) button.disabled = true;
+    try { const result = await fn(); if (success) notice(typeof success === 'function' ? success(result) : success); }
+    catch (error) { notice(window.TGI18n?.t(error.message) || error.message, true); }
+    finally { if (button) button.disabled = false; }
+  };
+  function write(doc, changed = true) { el('json').value = JSON.stringify(doc, null, 2); if (changed) { notice(''); dirty = true; el('save-state').textContent = 'Есть несохранённые изменения'; } draw(); scheduleValues(); }
   async function refresh() {
-    config = await p.api('/config');
-    el('sources').replaceChildren(...Object.keys(config.sources).map(id => { const o = document.createElement('option'); o.value = o.textContent = id; return o; }));
-    el('saved').replaceChildren(...Object.keys(config.compositions).map(id => { const o = document.createElement('option'); o.value = o.textContent = id; return o; }));
+    config = await p.api('/config'); config.names ||= {}; config.sourceNames ||= {};
+    el('saved').replaceChildren(new Option('Выберите оформление…', ''), ...Object.keys(config.compositions).map(id => userOption(config.names[id] || id, id)));
+    el('saved').value = savedId;
+    el('sources').replaceChildren(new Option('Новый источник…', ''), ...Object.keys(config.sources).map(id => userOption(config.sourceNames[id] || id, id)));
+    el('sources').value = sourceId;
   }
-  el('json').value = JSON.stringify({ Command: 'Draw/SendHttpItemList', LcdIndex: 0, NewFlag: 1, BackgroudGif: '', ItemList: [{ TextId: 0, type: 22, x: 0, y: 10, font: 4, TextWidth: 128, Textheight: 16, dir: 0, speed: 100, align: 3, color: '#ffffff', TextString: 'Hello' }] }, null, 2);
-  el('load').onclick = run(() => { el('id').value = el('saved').value; el('json').value = JSON.stringify(config.compositions[el('saved').value], null, 2); sync(); });
-  el('save').onclick = run(async () => { await p.api('/save', { id: el('id').value, document: documentValue() }); await refresh(); });
-  el('delete').onclick = run(async () => { await p.api('/delete', { id: el('id').value }); await refresh(); });
-  el('apply').onclick = run(() => p.api('/apply', { id: el('id').value, document: documentValue() }));
-  el('export').onclick = run(() => { const url = URL.createObjectURL(new Blob([el('json').value], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = el('id').value + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
-  el('import').onchange = run(async () => { const data = JSON.parse(await el('import').files[0].text()); el('json').value = JSON.stringify(data.document ? await p.api('/import', data) : data, null, 2); sync(); });
-  el('bundle').onclick = run(async () => { const data = await p.api('/bundle', { document: documentValue() }); const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = el('id').value + '.bundle.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
-  let previewSerial = 0;
-  el('preview').onclick = run(async () => {
-    const request = ++previewSerial, doc = documentValue(), canvas = el('canvas'), ctx = canvas.getContext('2d');
-    canvas.style.backgroundImage = doc.BackgroudGif ? `url(${JSON.stringify(doc.BackgroudGif)})` : '';
-    canvas.style.backgroundSize = '100% 100%';
-    const values = doc.ItemList.some(item => item.type === 23) ? await p.api('/preview-values', { items: doc.ItemList }) : {};
-    if (request !== previewSerial) return;
-    ctx.clearRect(0, 0, 128, 128);
-    const now = new Date(), pad = value => String(value).padStart(2, '0');
-    const clock = { 1: pad(now.getSeconds()), 2: pad(now.getMinutes()), 3: pad(now.getHours()), 4: now.getHours() < 12 ? 'AM' : 'PM', 5: `${pad(now.getHours())}:${pad(now.getMinutes())}`, 6: now.toLocaleTimeString(), 7: String(now.getFullYear()), 8: String(now.getDate()), 9: String(now.getMonth()+1), 10: `${now.getMonth()+1}/${now.getFullYear()}`, 12: now.toLocaleDateString(), 13: now.toLocaleDateString('en',{weekday:'short'}).slice(0,2), 14: now.toLocaleDateString('en',{weekday:'short'}), 15: now.toLocaleDateString('en',{weekday:'long'}), 16: now.toLocaleDateString('en',{month:'short'}) };
-    doc.ItemList.forEach((item, index) => {
-      const font = fonts.find(font => font.id === item.font), size = Math.min(item.Textheight, Number(font?.high) || 14);
-      ctx.save(); ctx.beginPath(); ctx.rect(item.x, item.y, item.TextWidth, item.Textheight); ctx.clip(); ctx.fillStyle = item.color; ctx.font = `${size}px sans-serif`;
-      ctx.textAlign = item.align === 3 ? 'center' : item.align === 5 ? 'right' : 'left';
-      const x = item.x + (ctx.textAlign === 'center' ? item.TextWidth/2 : ctx.textAlign === 'right' ? item.TextWidth : 0);
-      ctx.fillText(item.type === 23 ? values[item.TextId] || '[HTTP]' : item.type === 22 ? item.TextString : clock[item.type] || `[${elementTypes[item.type-1]}]`, x, item.y + size); ctx.restore();
-      if (index === Number(el('element').value)) { ctx.strokeStyle = '#55ccff'; ctx.lineWidth = 0.5; ctx.strokeRect(item.x + 0.25, item.y + 0.25, item.TextWidth - 0.5, item.Textheight - 0.5); }
-    });
+  function markSaved() { dirty = false; el('save-state').textContent = 'Сохранено'; }
+  const generatedId = prefix => prefix + '-' + (crypto.randomUUID?.() || Date.now().toString(36));
+  const mayDiscard = () => !dirty || confirm('Изменения не сохранены. Открыть другое оформление?');
+  el('id').oninput = () => { dirty = true; el('save-state').textContent = 'Есть несохранённые изменения'; };
+  el('saved').onchange = run(() => {
+    const id = el('saved').value; if (!id) return;
+    if (!mayDiscard()) { el('saved').value = savedId; return; }
+    savedId = id; el('id').value = config.names[id] || id; selected = 0; write(config.compositions[id], false); sync(); markSaved(); notice('');
   });
-
-  el('source-save').onclick = run(async () => { await p.api('/source', { id: el('source-id').value, source: sourceValue() }); await refresh(); properties(); });
-  el('source-load').onclick = run(() => { const id = el('sources').value; el('source-id').value = id; el('source').value = JSON.stringify(config.sources[id], null, 2); readSource(); });
-  el('source-test').onclick = run(() => p.api('/test', { id: el('source-id').value, source: sourceValue() }));
+  el('save').onclick = run(async () => {
+    const name = el('id').value.trim(); if (!name) throw Error('Введите название оформления.');
+    const id = savedId || generatedId('panel');
+    await p.api('/save', { id, name, document: documentValue() }); savedId = id; await refresh(); markSaved();
+  }, 'Оформление сохранено.');
+  el('copy').onclick = run(async () => { const name = el('id').value.trim() + ' — копия', id = generatedId('panel'); await p.api('/save', { id, name, document: documentValue() }); savedId = id; el('id').value = name; await refresh(); markSaved(); }, 'Копия сохранена.');
+  el('delete').onclick = run(async () => {
+    if (!savedId) throw Error('Это оформление ещё не сохранено.');
+    if (!confirm('Удалить сохранённое оформление «' + el('id').value + '»?')) return;
+    await p.api('/delete', { id: savedId }); savedId = ''; await refresh(); el('save-state').textContent = 'Сохранённая копия удалена';
+  });
+  el('new').onclick = () => { if (!mayDiscard()) return; savedId = ''; el('saved').value = ''; el('id').value = 'Новое оформление'; selected = 0; write(initial()); sync(); notice(''); };
+  el('apply').onclick = run(() => p.api('/apply', { id: el('id').value, document: documentValue() }), result => result?.unchanged ? 'Это оформление уже показано на экране.' : result?.cancelled ? 'Отправка отменена. Проверьте состояние устройства в верхней панели.' : 'Оформление отправлено на экран ' + (Number(el('screen').value) + 1) + '.');
+  function download(data, extension) { const url = URL.createObjectURL(new Blob([data], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = (el('id').value || 'оформление') + extension; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  el('export').onclick = run(() => download(el('json').value, '.json'));
+  el('bundle').onclick = run(async () => download(JSON.stringify(await p.api('/bundle', { document: documentValue() }), null, 2), '.bundle.json'));
+  el('import').onchange = run(async () => {
+    const file = el('import').files[0]; if (!file) return;
+    try {
+      if (!mayDiscard()) return;
+      const data = JSON.parse(await file.text());
+      const doc = data.document ? await p.api('/import', data) : await p.api('/validate', data);
+      savedId = ''; el('id').value = file.name.replace(/(?:\.bundle)?\.json$/i, ''); selected = 0; write(doc); sync();
+      notice('Оформление открыто. Сохраните его в своей библиотеке.');
+    } finally { el('import').value = ''; }
+  });
+  function tab(name) {
+    for (const id of ['design', 'data']) { const active = name === id; el(id).hidden = !active; el(id + '-tab').setAttribute('aria-selected', active); el(id + '-tab').tabIndex = active ? 0 : -1; }
+  }
+  for (const id of ['design', 'data']) { el(id + '-tab').onclick = () => tab(id); el(id + '-tab').onkeydown = event => { if (['ArrowLeft', 'ArrowRight'].includes(event.key)) { const next = id === 'design' ? 'data' : 'design'; tab(next); el(next + '-tab').focus(); } }; }
+  let sourceDirty = false;
+  el('data').addEventListener('input', () => { sourceDirty = true; });
+  function resetSource() { sourceId = ''; el('sources').value = ''; el('source-id').value = 'Новая метрика'; el('source').value = JSON.stringify({ url: '', method: 'GET', path: '', interval: 10000, format: '{value}' }); readSource(); el('source-result').hidden = true; sourceDirty = false; }
+  el('sources').onchange = () => { const id = el('sources').value; if (sourceDirty && !confirm('Параметры источника не сохранены. Продолжить?')) { el('sources').value = sourceId; return; } if (!id) { resetSource(); return; } sourceTarget = null; sourceId = id; el('source-id').value = config.sourceNames[id] || id; el('source').value = JSON.stringify(config.sources[id]); readSource(); sourceDirty = false; el('source-result').hidden = true; };
+  el('source-new').onclick = () => { if (!sourceDirty || confirm('Параметры источника не сохранены. Создать новый?')) { sourceTarget = null; resetSource(); } };
+  function pairs(name, target) {
+    const root = el(target); root.replaceChildren();
+    const object = JSON.parse(el('source-' + name).value || '{}');
+    const rows = document.createElement('div'); root.append(rows);
+    function update() { const value = {}; rows.querySelectorAll('.ne-pair').forEach(row => { const [key, val] = row.querySelectorAll('input'); if (key.value.trim()) value[key.value.trim()] = val.value; }); el('source-' + name).value = JSON.stringify(value); sourceDirty = true; }
+    function add(key = '', value = '') {
+      const row = document.createElement('div'); row.className = 'ne-pair';
+      const keyInput = document.createElement('input'); keyInput.type = 'text'; keyInput.placeholder = name === 'headers' ? 'Например, Authorization' : 'Название параметра'; keyInput.setAttribute('aria-label', 'Название'); keyInput.value = key;
+      const valueInput = document.createElement('input'); valueInput.type = name === 'headers' ? 'password' : 'text'; valueInput.placeholder = 'Значение'; valueInput.setAttribute('aria-label', 'Значение'); valueInput.value = value; valueInput.autocomplete = 'off';
+      const remove = text('button', '×'); remove.title = 'Удалить параметр'; remove.setAttribute('aria-label', 'Удалить параметр'); remove.onclick = () => { row.remove(); update(); };
+      row.append(keyInput, valueInput, remove); keyInput.oninput = valueInput.oninput = update; rows.append(row);
+    }
+    for (const [key,value] of Object.entries(object)) add(key, String(value));
+    const button = text('button', name === 'headers' ? '＋ Добавить заголовок' : '＋ Добавить параметр'); button.className = 'ne-subtle'; button.onclick = () => add(); root.append(button);
+  }
   function readSource() {
     const source = JSON.parse(el('source').value);
-    for (const name of ['url', 'method', 'path', 'interval', 'format']) el('source-' + name).value = source[name] ?? ({ method: 'GET', interval: 10000, format: '{value}' }[name] || '');
+    for (const name of ['url', 'method', 'path', 'format']) el('source-' + name).value = source[name] ?? ({ method: 'GET', format: '{value}' }[name] || '');
+    el('source-interval').value = (source.interval || 10000) / 1000;
     for (const name of ['headers', 'query']) el('source-' + name).value = JSON.stringify(source[name] || {}, null, 2);
     el('source-body').value = source.body == null ? '' : typeof source.body === 'string' ? source.body : JSON.stringify(source.body, null, 2);
+    pairs('headers', 'header-fields'); pairs('query', 'query-fields');
   }
   function sourceValue() {
-    const source = { url: el('source-url').value, method: el('source-method').value, path: el('source-path').value,
-      interval: Number(el('source-interval').value), format: el('source-format').value,
-      headers: JSON.parse(el('source-headers').value || '{}'), query: JSON.parse(el('source-query').value || '{}') };
+    const source = { url: el('source-url').value.trim(), method: el('source-method').value, path: el('source-path').value.trim(), interval: Math.max(1000, Number(el('source-interval').value) * 1000), format: el('source-format').value, headers: JSON.parse(el('source-headers').value || '{}'), query: JSON.parse(el('source-query').value || '{}') };
+    if (!/^https?:\/\//.test(source.url)) throw Error('Укажите полный HTTP-адрес API.');
     const body = el('source-body').value; if (body) { try { source.body = JSON.parse(body); } catch { source.body = body; } }
     el('source').value = JSON.stringify(source, null, 2); return source;
   }
-  el('source-read-json').onclick = run(readSource);
-  readSource();
-  let fonts = [];
-  const elementTypes = ['Seconds', 'Minutes', 'Hours', 'AM/PM', 'Time HH:MM', 'Time HH:MM:SS', 'Year', 'Day', 'Month', 'Month/year', 'Month and day', 'Full date', 'Weekday (2 letters)', 'Weekday (3 letters)', 'Full weekday', 'Month name', 'Temperature', 'High temperature', 'Low temperature', 'Weather', 'Noise', 'Static text', 'HTTP text'];
-  const fields = ['TextId', 'type', 'x', 'y', 'font', 'TextWidth', 'Textheight', 'dir', 'speed', 'align', 'color', 'TextString', 'update_time'];
-  function write(doc) { el('json').value = JSON.stringify(doc, null, 2); }
-  function properties() {
-    const doc = documentValue(), index = Number(el('element').value), item = doc.ItemList[index];
-    el('properties').replaceChildren();
-    if (!item) return;
-    for (const field of fields) {
-      const label = document.createElement('label'); label.textContent = field + ' ';
-      const input = document.createElement(field === 'type' || field === 'font' && fonts.length ? 'select' : 'input');
-      if (field === 'type') elementTypes.forEach((name, i) => { const option = document.createElement('option'); option.value = i + 1; option.textContent = `${i + 1}: ${name}`; input.append(option); });
-      else if (input.tagName === 'SELECT') for (const font of fonts) { const opt = document.createElement('option'); opt.value = font.id; opt.textContent = `${font.id}: ${font.name} (${font.width}×${font.high})`; input.append(opt); }
-      else input.type = field === 'color' ? 'color' : field === 'TextString' ? 'text' : 'number';
-      input.value = item[field] ?? (field === 'update_time' ? 10 : ''); input.style.width = field === 'TextString' ? '300px' : '110px';
-      input.onchange = () => { const current = documentValue(); current.ItemList[index][field] = ['color', 'TextString'].includes(field) ? input.value : Number(input.value); write(current); if (field === 'type' || field === 'font') properties(); };
-      if (field === 'TextString' && item.type === 23) {
-        const select = document.createElement('select'), placeholder = document.createElement('option'); placeholder.textContent = 'Shared HTTP source…'; placeholder.value = ''; select.append(placeholder);
-        for (const id of Object.keys(config.sources || {})) { const option = document.createElement('option'); option.value = id; option.textContent = id; select.append(option); }
-        select.onchange = () => { if (!select.value) return; if (!config.resourceBase) throw new Error('Configure resource base URL'); input.value = config.resourceBase + '/api/native/value?id=' + encodeURIComponent(select.value); input.onchange(); };
-        label.append(select);
-      }
-      label.append(input);
-      if (field === 'font') { const font = fonts.find(f => f.id === Number(item.font)); if (font?.fontUrl?.startsWith('group1/')) { const link = document.createElement('a'); link.href = 'https://f.divoom-gz.com/' + font.fontUrl; link.textContent = ' firmware font file'; link.target = '_blank'; link.rel = 'noopener'; label.append(link); } }
-      el('properties').append(label);
+  el('source-read-json').onclick = run(readSource, 'Поля источника заполнены.');
+  el('source-save').onclick = run(async () => { const name = el('source-id').value.trim(); if (!name) throw Error('Введите название источника.'); const id = sourceId || generatedId('metric'); await p.api('/source', { id, name, source: sourceValue() }); sourceId = id; sourceDirty = false; await refresh();
+    if (sourceTarget != null) {
+      const doc = documentValue(), item = doc.ItemList.find(item => item.TextId === sourceTarget);
+      if (item?.type === 23 && config.resourceBase) { item.TextString = config.resourceBase.replace(/\/$/, '') + '/api/native/value?id=' + encodeURIComponent(id); externalSources.delete(item.TextId); write(doc); tab('design'); }
+      sourceTarget = null;
     }
+    properties(); window.dispatchEvent(new Event('tg-sources-changed')); }, 'Источник сохранён.');
+  el('source-test').onclick = run(async () => { const result = await p.api('/test', { source: sourceValue() }); el('source-result').hidden = false; el('source-result').textContent = 'Получено значение: ' + result.DispData; }, 'Подключение работает.');
+  function inputField(parent, field, title, item, options, constraints = {}) {
+    const label = text('label', title), input = document.createElement(options ? 'select' : 'input');
+    input.id = 'native-prop-' + field;
+    if (options) for (const [value, name] of options) input.add(new Option(name, value));
+    else input.type = field === 'color' ? 'color' : field === 'TextString' ? 'text' : 'number';
+    Object.assign(input, constraints); input.value = item[field] ?? (field === 'update_time' ? 10 : '');
+    input.oninput = () => {
+      const doc = documentValue(), current = doc.ItemList[selected]; current[field] = ['color', 'TextString'].includes(field) ? input.value : Number(input.value);
+      if (field === 'type' && current.type === 23) { current.update_time ||= 10; if (!/^http:\/\//.test(current.TextString)) current.TextString = ''; }
+      if (field === 'type' && current.type === 22 && /^http:\/\//.test(current.TextString)) current.TextString = 'Ваш текст';
+      if (['x','y','TextWidth','Textheight'].includes(field)) {
+        if (input.value === '') return;
+        current.TextWidth = Math.max(1, Math.min(128, Math.round(current.TextWidth)));
+        current.Textheight = Math.max(1, Math.min(128, Math.round(current.Textheight)));
+        current.x = Math.max(0, Math.min(128 - current.TextWidth, Math.round(current.x)));
+        current.y = Math.max(0, Math.min(128 - current.Textheight, Math.round(current.y)));
+        input.value = current[field];
+        for (const name of ['x','y','TextWidth','Textheight']) { const control = p.el('#native-prop-' + name); if (control) control.value = current[name]; }
+      }
+      write(doc); list(); if (field === 'type') properties();
+    };
+    label.append(input); parent.append(label); return input;
   }
-  function sync() {
-    const doc = documentValue(); el('screen').value = doc.LcdIndex; el('background').value = doc.BackgroudGif || '';
-    el('element').replaceChildren(...doc.ItemList.map((item, index) => { const o = document.createElement('option'); o.value = index; o.textContent = `TextId ${item.TextId} (type ${item.type})`; return o; })); properties();
+  function properties() {
+    const item = documentValue().ItemList[selected], root = el('properties'); root.replaceChildren(); el('remove').disabled = !item;
+    if (!item) { root.append(text('p', 'Добавьте элемент, чтобы настроить текст, время или метрику.', 'hint')); return; }
+    const content = document.createElement('fieldset'); content.append(text('legend', 'Содержимое')); root.append(content);
+    inputField(content, 'type', 'Что показывать', item, [[22, types[21]], [5, types[4]], [6, types[5]], [12, types[11]], [23, types[22]], ...types.map((name, i) => [i + 1, name]).filter(([id]) => ![22,5,6,12,23].includes(id))]);
+    if (item.type === 22) inputField(content, 'TextString', 'Текст', item);
+    if (item.type === 23) {
+      const label = text('label', 'Источник метрики'), select = document.createElement('select'); select.add(new Option('Выберите источник…', ''));
+      for (const id of Object.keys(config.sources)) select.add(userOption(config.sourceNames[id] || id, id));
+      select.add(new Option('Внешний URL с DispData', '_url')); select.add(new Option('＋ Настроить новый источник', '_new'));
+      try { const url = new URL(item.TextString); select.value = url.pathname === '/api/native/value' && config.sources[url.searchParams.get('id')] ? url.searchParams.get('id') : '_url'; } catch { select.value = externalSources.has(item.TextId) || item.TextString ? '_url' : ''; }
+      select.onchange = () => { if (select.value === '_new') { if (sourceDirty && !confirm('Параметры другого источника не сохранены. Продолжить?')) return; sourceTarget = item.TextId; tab('data'); resetSource(); el('source-url').focus(); return; } if (select.value && select.value !== '_url') { if (!config.resourceBase) { notice('Укажите доступный часам адрес сервера в настройках.', true); return; } const doc = documentValue(); doc.ItemList[selected].TextString = config.resourceBase.replace(/\/$/, '') + '/api/native/value?id=' + encodeURIComponent(select.value); write(doc); } else if (select.value === '_url') { const doc = documentValue(); doc.ItemList[selected].TextString = ''; externalSources.add(item.TextId); write(doc); } properties(); };
+      label.append(select); content.append(label);
+      if (select.value === '_url') inputField(content, 'TextString', 'HTTP-адрес с ответом DispData', item);
+      inputField(content, 'update_time', 'Обновление на часах, с', item, null, { min:1, max:86400 });
+    }
+    const style = document.createElement('fieldset'); style.append(text('legend', 'Внешний вид')); root.append(style);
+    inputField(style, 'font', 'Шрифт Divoom', item, fonts.length ? fonts.map(font => [font.id, `${font.name} · ${font.high} пикс. (№${font.id})`]) : [[item.font, 'Шрифт №' + item.font]]);
+    const grid = document.createElement('div'); grid.className = 'ne-grid'; style.append(grid);
+    inputField(grid, 'color', 'Цвет', item); inputField(grid, 'align', 'Выравнивание', item, [[1,'Слева'],[3,'По центру'],[5,'Справа'],[0,'Режим 0'],[2,'Режим 2'],[4,'Режим 4']]);
+    const layout = document.createElement('fieldset'); layout.append(text('legend', 'Расположение, пиксели')); const position = document.createElement('div'); position.className = 'ne-grid'; layout.append(position); root.append(layout);
+    for (const [field, title] of [['x','По горизонтали'],['y','По вертикали'],['TextWidth','Ширина области'],['Textheight','Высота области']]) inputField(position, field, title, item, null, { min: field.startsWith('Text') ? 1 : 0, max:128 });
+    const extra = document.createElement('details'); extra.append(text('summary', 'Движение текста и ID')); root.append(extra);
+    inputField(extra, 'dir', 'Направление движения', item, [[0,'Без прокрутки'],[1,'Влево'],[2,'Вправо'],[3,'Режим 3']]);
+    inputField(extra, 'speed', 'Скорость (0–100)', item, null, { min:0, max:100 }); inputField(extra, 'TextId', 'ID элемента (0–39)', item, null, { min:0, max:39 });
   }
-  el('element').onchange = properties;
-  el('sync').onclick = run(sync);
-  el('screen').onchange = run(() => { const doc = documentValue(); doc.LcdIndex = Number(el('screen').value); write(doc); });
-  el('resources').onchange = run(() => { if (!el('resources').value) return; el('background').value = el('resources').value; el('background').onchange(); });
-  p.api('/resources').then(resources => { for (const resource of resources) { const option = document.createElement('option'); option.value = resource.url; option.textContent = resource.name; el('resources').append(option); } }).catch(() => {});
-  el('background').onchange = run(() => { const doc = documentValue(); doc.BackgroudGif = el('background').value; write(doc); });
-  el('add').onclick = run(() => { const doc = documentValue(); const used = new Set(doc.ItemList.map(i => i.TextId)); const id = Array.from({ length: 40 }, (_, i) => i).find(i => !used.has(i)); if (id == null) throw new Error('40 elements maximum'); doc.ItemList.push({ TextId: id, type: 22, x: 0, y: 0, font: 4, TextWidth: 128, Textheight: 16, dir: 0, speed: 100, align: 3, color: '#ffffff', TextString: 'Text' }); write(doc); sync(); });
-  el('remove').onclick = run(() => { const doc = documentValue(); doc.ItemList.splice(Number(el('element').value), 1); write(doc); sync(); });
-  el('gif').onchange = run(async () => { const response = await fetch('/api/upload', { method: 'POST', body: el('gif').files[0] }); const result = await response.json(); if (!response.ok) throw new Error(result.error); const doc = documentValue(); doc.BackgroudGif = result.url; write(doc); sync(); });
-  // Drag the chosen text region in the approximate preview.
-  let dragging = false;
-  const place = event => { const doc = documentValue(), item = doc.ItemList[Number(el('element').value)]; if (!item) return; const rect = el('canvas').getBoundingClientRect(); item.x = Math.max(0, Math.min(128 - item.TextWidth, Math.round((event.clientX - rect.left) * 128 / rect.width))); item.y = Math.max(0, Math.min(128 - item.Textheight, Math.round((event.clientY - rect.top) * 128 / rect.height))); write(doc); properties(); el('preview').click(); };
-  el('canvas').style.touchAction = 'none';
-  el('canvas').onpointerdown = event => { dragging = true; el('canvas').setPointerCapture(event.pointerId); place(event); };
-  el('canvas').onpointermove = event => { if (dragging) place(event); };
-  el('canvas').onpointerup = el('canvas').onpointercancel = () => { dragging = false; };
-
-  p.api('/fonts').then(data => { fonts = data.FontList || []; properties(); }).catch(() => {});
-  sync();
-  refresh().catch(e => { el('result').textContent = e.message; });
+  function list() {
+    const doc = documentValue(); el('element').replaceChildren(...doc.ItemList.map((item, index) => new Option(types[item.type - 1] || 'Элемент', index))); el('element').value = selected;
+    el('element-list').replaceChildren(...doc.ItemList.map((item, index) => {
+      const button = document.createElement('button'); button.setAttribute('aria-pressed', String(index === selected));
+      const caption = text('small', item.type === 22 ? item.TextString || 'Без текста' : item.type === 23 ? 'Динамическое значение' : `Позиция ${item.x}, ${item.y}`); if (item.type === 22) caption.translate = false; button.append(text('strong', types[item.type - 1] || 'Элемент'), caption);
+      button.onclick = () => { selected = index; list(); properties(); draw(); }; return button;
+    }));
+  }
+  function sync() { const doc = documentValue(); if (!Array.isArray(doc.ItemList)) throw Error('В JSON отсутствует список элементов ItemList.'); selected = Math.min(selected, Math.max(0, doc.ItemList.length - 1)); el('screen').value = doc.LcdIndex; el('background').value = doc.BackgroudGif || ''; el('resources').value = doc.BackgroudGif || ''; list(); properties(); draw(); scheduleValues(); }
+  function draw() {
+    let doc; try { doc = documentValue(); } catch { return; }
+    const canvas = el('canvas'), ctx = canvas.getContext('2d'); canvas.style.backgroundImage = doc.BackgroudGif ? `url(${JSON.stringify(doc.BackgroudGif)})` : ''; canvas.style.backgroundSize = '100% 100%';
+    el('background-thumb').hidden = !doc.BackgroudGif; el('background-clear').hidden = !doc.BackgroudGif; if (doc.BackgroudGif) el('background-thumb').src = doc.BackgroudGif; else el('background-thumb').removeAttribute('src'); el('background-name').textContent = resourceList.find(resource => resource.url === doc.BackgroudGif)?.name || (doc.BackgroudGif ? 'Фон по ссылке' : 'Без фона');
+    ctx.clearRect(0, 0, 128, 128);
+    const now = new Date(), pad = n => String(n).padStart(2, '0');
+    const clock = { 1:pad(now.getSeconds()),2:pad(now.getMinutes()),3:pad(now.getHours()),4:now.getHours()<12?'AM':'PM',5:`${pad(now.getHours())}:${pad(now.getMinutes())}`,6:now.toLocaleTimeString('ru-RU'),7:String(now.getFullYear()),8:String(now.getDate()),9:String(now.getMonth()+1),10:`${now.getMonth()+1}/${now.getFullYear()}`,11:`${now.getDate()}.${now.getMonth()+1}`,12:now.toLocaleDateString('ru-RU'),13:now.toLocaleDateString('ru-RU',{weekday:'short'}),14:now.toLocaleDateString('ru-RU',{weekday:'short'}),15:now.toLocaleDateString('ru-RU',{weekday:'long'}),16:now.toLocaleDateString('ru-RU',{month:'long'}) };
+    doc.ItemList?.forEach((item, index) => {
+      const font = fonts.find(font => font.id === item.font), size = Math.min(item.Textheight, Number(font?.high) || 14);
+      ctx.save(); ctx.beginPath(); ctx.rect(item.x,item.y,item.TextWidth,item.Textheight); ctx.clip(); ctx.fillStyle=item.color; ctx.font=`${size}px sans-serif`; ctx.textAlign=item.align===3?'center':item.align===5?'right':'left';
+      const x=item.x+(ctx.textAlign==='center'?item.TextWidth/2:ctx.textAlign==='right'?item.TextWidth:0);
+      ctx.fillText(item.type===23?values[item.TextId]||'Метрика':item.type===22?item.TextString:clock[item.type]||types[item.type-1], x,item.y+size); ctx.restore();
+      if (index===selected) { ctx.strokeStyle='#63b4ff'; ctx.lineWidth=.5; ctx.strokeRect(item.x+.25,item.y+.25,item.TextWidth-.5,item.Textheight-.5); }
+    });
+  }
+  function scheduleValues() {
+    const items = documentValue().ItemList.filter(item => item.type === 23 && /^http:\/\//.test(item.TextString));
+    const key = JSON.stringify(items.map(item => [item.TextId, item.TextString]));
+    if (key === previewKey) return; previewKey = key; clearTimeout(previewTimer);
+    if (!items.length) return;
+    previewTimer = setTimeout(async () => { const request = ++previewSerial; try { const result = await p.api('/preview-values', { items }); if (request === previewSerial) { values = result; draw(); } } catch (error) { notice('Не удалось обновить предпросмотр метрик: ' + error.message, true); } }, 500);
+  }
+  el('preview').onclick = run(async () => { const request = ++previewSerial; const result = await p.api('/preview-values', {items:documentValue().ItemList}); if (request===previewSerial) { values=result; draw(); } }, 'Значения метрик обновлены в предпросмотре.');
+  el('element').onchange = () => { selected=Number(el('element').value); list(); properties(); draw(); };
+  el('sync').onclick = run(() => { sync(); dirty=true; el('save-state').textContent='Есть несохранённые изменения'; });
+  el('screen').onchange = () => { const doc=documentValue(); doc.LcdIndex=Number(el('screen').value); write(doc); };
+  el('background').oninput = () => { const doc=documentValue(); doc.BackgroudGif=el('background').value.trim(); write(doc); el('resources').value=doc.BackgroudGif; };
+  el('library').onclick = () => window.TGMediaLibrary?.open();
+  el('background-clear').onclick = () => { el('background').value = ''; el('background').oninput(); };
+  el('resources').onchange = () => { el('background').value=el('resources').value; el('background').oninput(); };
+  async function resources() { const list=await p.api('/resources'); resourceList=list; const current=documentValue().BackgroudGif||''; el('resources').replaceChildren(new Option('Без фона',''),...list.map(resource=>userOption(resource.name,resource.url))); el('resources').value=current; draw(); }
+  el('add').onclick = () => { const doc=documentValue(), used=new Set(doc.ItemList.map(item=>item.TextId)), id=Array.from({length:40},(_,i)=>i).find(i=>!used.has(i)); if(id==null){notice('Можно добавить не более 40 элементов.',true);return;} doc.ItemList.push({...initial().ItemList[0],TextId:id,y:Math.min(108,doc.ItemList.length*24)}); selected=doc.ItemList.length-1; write(doc);sync();p.el('#native-prop-type')?.focus(); };
+  el('remove').onclick = () => { const doc=documentValue(); doc.ItemList.splice(selected,1); selected=Math.max(0,selected-1);write(doc);sync(); };
+  el('gif').onchange = run(async () => {
+    const file=el('gif').files[0]; if(!file)return; notice('Загружаю фон…');
+    const response=await fetch('/api/gallery/upload?name='+encodeURIComponent(file.name),{method:'POST',body:file}); const asset=await response.json();if(!response.ok)throw Error(asset.error);if(asset.status!=='decoded')throw Error('Файл сохранён, но его формат не удалось прочитать. Выберите GIF или изображение.');
+    if(!config.resourceBase)throw Error('В настройках не указан доступный часам адрес сервера.');
+    const doc=documentValue();doc.BackgroudGif=config.resourceBase.replace(/\/$/,'')+asset.gifUrl;write(doc);await resources();sync();window.dispatchEvent(new CustomEvent('tg-media-changed', { detail: { origin: 'native' } }));el('gif').value='';
+  },'Фон добавлен в библиотеку и выбран для оформления.');
+  const point=event=>{const rect=el('canvas').getBoundingClientRect();return{x:(event.clientX-rect.left)*128/rect.width,y:(event.clientY-rect.top)*128/rect.height};};
+  let drag=null;
+  function move(x,y) {const doc=documentValue(),item=doc.ItemList[selected];if(!item)return;item.x=Math.max(0,Math.min(128-item.TextWidth,Math.round(x)));item.y=Math.max(0,Math.min(128-item.Textheight,Math.round(y)));write(doc);for(const field of ['x','y']){const input=p.el('#native-prop-'+field);if(input)input.value=item[field];}}
+  el('canvas').onpointerdown=event=>{const pos=point(event),doc=documentValue();const index=doc.ItemList.findLastIndex(i=>pos.x>=i.x&&pos.x<=i.x+i.TextWidth&&pos.y>=i.y&&pos.y<=i.y+i.Textheight);if(index<0)return;selected=index;const item=doc.ItemList[index];drag={x:pos.x-item.x,y:pos.y-item.y};list();properties();draw();el('canvas').setPointerCapture(event.pointerId);el('canvas').focus();};
+  el('canvas').onpointermove=event=>{if(drag){const pos=point(event);move(pos.x-drag.x,pos.y-drag.y);}};
+  el('canvas').onpointerup=el('canvas').onpointercancel=()=>{drag=null;};
+  el('canvas').onkeydown=event=>{const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key],item=documentValue().ItemList[selected];if(delta&&item){event.preventDefault();const step=event.shiftKey?8:1;move(item.x+delta[0]*step,item.y+delta[1]*step);}};
+  window.addEventListener('beforeunload',event=>{if(dirty||sourceDirty){event.preventDefault();event.returnValue='';}});
+  window.addEventListener('tg-media-changed',event=>{ if(event.detail?.origin !== 'native') resources().catch(error=>notice(error.message,true)); });
+  window.TGNativeEditor={setBackground:async url=>{const doc=documentValue();doc.BackgroudGif=url;write(doc);await resources();sync();tab('design');}};
+  write(initial(),false);sync();readSource();
+  Promise.all([refresh(),resources()]).then(properties).catch(error=>notice(error.message,true));
+  p.api('/fonts').then(data=>{fonts=data.FontList||[];properties();draw();}).catch(error=>{el('save-state').title='Каталог шрифтов: '+error.message;});
 })();

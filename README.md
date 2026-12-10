@@ -1,6 +1,6 @@
 # TimesGate controller
 
-Fork deployment and Hardware 402 changes: [Docker and screen assignments](docs/deployment.md).
+Русский интерфейс, настройка панелей, Docker и поддержка Hardware 402: [развёртывание и работа с экранами](docs/deployment.md).
 
 A web controller for the [Divoom Times Gate](https://divoom.com/) (five 128×128 screens), running
 as a small Node server on your own network. Use it from a PC or phone browser, and it keeps

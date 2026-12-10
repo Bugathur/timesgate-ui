@@ -1,17 +1,21 @@
-# Native compositions and shared HTTP sources
+# Редактор оформлений и общие HTTP-источники
 
-Uses TimesGate Controller's existing plugin host, settings storage, panel API and device transport. Native documents use Divoom's `Draw/SendHttpItemList` schema without translating to another plugin format.
+Встроенный плагин использует существующие сервер, SDK, хранение настроек и безопасную очередь TimesGate Controller. Композиции сохраняются в нативном формате `Draw/SendHttpItemList`.
 
-1. Select the device. Load a saved composition or import native JSON.
-2. Select/upload a background (PNG/JPEG becomes a static GIF; animated GIFs stay animated).
-3. Add elements, edit native properties and select firmware font IDs. Clicking the preview places the selected region; browser text is approximate, not a firmware font preview.
-4. Configure shared HTTP sources, test their extraction, and choose one for a type 23 element. Its update_time is the device polling interval in seconds; source interval is the independent server polling/cache interval in milliseconds (minimum one second). Polling continues with the browser closed; failures back off for at least ten seconds. One upstream response is shared between source definitions with identical request options.
-5. Save, then send. Change LcdIndex and save under another name to copy to another screen.
+1. Выберите фон из визуальной библиотеки или загрузите изображение/GIF прямо в редакторе. Статические изображения преобразуются в GIF; анимации сохраняют кадры и интервалы. Любой декодированный GIF из библиотеки доступен как фон.
+2. Добавьте текст, часы, дату или HTTP-метрику. Выберите элемент в списке либо в предпросмотре. Свойства сгруппированы по содержимому, оформлению и расположению. Для перемещения используйте мышь, касание или стрелки; с Shift шаг составляет 8 пикселей.
+3. Для метрики выберите общий источник либо создайте новый из свойств элемента: он будет назначен автоматически. Адрес, поле JSON-ответа и формат `{value}` настраиваются отдельно. Заголовки и query-параметры вводятся строками ключ/значение. Секреты остаются на сервере.
+4. Назовите оформление и нажмите «Сохранить». Названия могут быть русскими. Выберите экран 1–5 и нажмите «Показать на экране». Сохранение не отправляет команды устройству.
+5. В разделе «Импорт, экспорт и JSON» доступны копирование, удаление, импорт нативного JSON, экспорт и переносимый пакет с локальным фоном. «Сохранить копию» сразу сохраняет отдельное оформление.
 
-When a previously applied full document changes only existing/added elements, unchanged background and items are omitted and NewFlag 0 is used. Removing an element or changing the background requires a full replacement. Explicit native NewFlag 0 imports are also accepted. Changing source values never triggers a composition send.
+Предпросмотр обновляется при редактировании, а значения метрик — при смене источника. Текст приблизительно отображается браузерным шрифтом; на устройстве используется оригинальный ID шрифта Divoom. GIF-фон воспроизводится в предпросмотре без передачи кадров часам.
 
-Export JSON preserves native fields and URLs. Export with background embeds locally uploaded GIF bytes in a portable JSON envelope; importing that bundle restores the asset and rewrites its URL using TG_RESOURCE_BASE_URL. External backgrounds retain their original URLs; shared source configuration and credentials are intentionally not included in the bundle and must be configured on the destination server.
+Можно удалить все текстовые элементы и оставить один фон. При показе такого оформления используется существующий `Device/PlayGif`, поскольку `Draw/SendHttpItemList` требует хотя бы один элемент. Сохранённое описание остаётся нативным JSON с пустым `ItemList`; оно представляет оформление только из фона, а не пакет для прямого вызова `SendHttpItemList`. При добавлении элементов вновь используется `Draw/SendHttpItemList`. Пустые частичные обновления не принимаются.
 
-Other server plugins can use `await tg.sources.value('source-id')` to reuse the same cached source. This returns formatted text. The built-in native plugin must be enabled. Existing render(), poll, Canvas, frame and tg.update() APIs remain available.
+При изменении отдельных элементов существующей композиции отправляются только изменённые `TextId` с `NewFlag: 0`. Удаление элементов или смена фона требует полной замены. Изменение значений метрик не переотправляет композицию. Часы получают значения через HTTP самостоятельно.
 
-The inspected clock-face responses do not include editable item lists. Four retrieved ClockImagePixelId files decode through servoom as format-17 static 64×64 graphics, including baked clock/weather elements; they can be imported from Clock faces into the shared library. These samples do not establish that all clock resources have the same content. See docs/catalog-research.md.
+Интервал источника задаётся в UI в секундах, в SDK/JSON — в миллисекундах (минимум 1000). `update_time` элемента — отдельный интервал опроса часами в секундах. Серверный опрос работает без браузера; одинаковые запросы переиспользуются, ошибки откладывают повторную попытку минимум на 10 секунд.
+
+Пакет с фоном включает байты локального GIF и при импорте восстанавливает его с новым `TG_RESOURCE_BASE_URL`. Внешние ссылки сохраняются. Настройки общих источников и их секреты в пакет не включаются: на другом сервере их необходимо настроить отдельно.
+
+Другие плагины могут использовать `await tg.sources.value('source-id')` для получения форматированного значения из общего кеша. Существующие `render()`, `poll`, Canvas, кадры и `tg.update()` сохранены.

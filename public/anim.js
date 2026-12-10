@@ -31,8 +31,9 @@ async function sendScreens(jobs, speed, progress = () => {}) {
 // ---------- on-page tile animation (one animator shared by every feature) ----------
 // A job with its own speed runs at that speed; the others at the shared one.
 let tileTimer = null;
-function playTiles(jobs, speed) {
+function playTiles(jobs, speed, targets = previews) {
   stopTiles();
+  if (!jobs.length) return;
   const start = Date.now(), shown = new Map();
   const show = () => {
     const t = Date.now() - start;
@@ -40,7 +41,7 @@ function playTiles(jobs, speed) {
       const k = Math.floor(t / (j.speed || speed)) % j.frames.length;
       if (shown.get(j) === k) continue;
       shown.set(j, k);
-      previews[j.screen].getContext('2d').drawImage(j.frames[k], j.x || 0, 0, 128, 128, 0, 0, 128, 128);
+      targets[j.screen].getContext('2d').drawImage(j.frames[k], j.x || 0, 0, 128, 128, 0, 0, 128, 128);
     }
   };
   show();

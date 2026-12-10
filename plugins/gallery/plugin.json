@@ -1,1 +1,1 @@
-{"id":"gallery","name":"Divoom Gallery","version":"1.0.0","description":"Original Divoom artwork, animations and a persistent local media library, powered by servoom.","panel":"panel.html","scripts":["panel.js"],"order":4}
+{"id":"gallery","name":"Библиотека и каталог Divoom","version":"1.0.0","description":"Original Divoom artwork, animations and a persistent local media library, powered by servoom.","panel":"panel.html","scripts":["panel.js"],"order":4}

@@ -1,1 +1,1 @@
-{"id":"media-state","name":"Metric animation states","version":"1.0.0","description":"Reuse imported library animations for idle, active and error metric states through the existing renderer.","panel":"panel.html","scripts":["panel.js"],"order":6}
+{"id":"media-state","name":"Анимации по состоянию метрики","version":"1.0.0","description":"Reuse imported library animations for idle, active and error metric states through the existing renderer.","panel":"panel.html","scripts":["panel.js"],"order":6}

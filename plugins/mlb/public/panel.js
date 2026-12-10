@@ -28,7 +28,7 @@
     } catch { teamsLoaded = false; }
   }
 
-  const when = iso => new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const when = iso => new Date(iso).toLocaleString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   function apply(s) {
     const changed = !st || JSON.stringify(st.view) !== JSON.stringify(s.view);
     st = s;
@@ -47,7 +47,7 @@
     }
     $p('#mbNow').textContent = now;
     $p('#mbInfo').textContent = s.error ? 'Problem: ' + s.error
-      : [v?.next && `Then ${v.next.home ? 'v' : '@'} ${v.next.opp.name}, ${when(v.next.start)}`, s.checkedAt && 'checked ' + new Date(s.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })]
+      : [v?.next && `Then ${v.next.home ? 'v' : '@'} ${v.next.opp.name}, ${when(v.next.start)}`, s.checkedAt && 'checked ' + new Date(s.checkedAt).toLocaleTimeString('ru-RU', { hour: 'numeric', minute: '2-digit', second: '2-digit' })]
         .filter(Boolean).join(' · ');
     if (changed && v && v.home) p.runPreview().catch(() => {});
   }

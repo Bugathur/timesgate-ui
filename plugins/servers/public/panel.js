@@ -21,7 +21,7 @@
     if (!s.servers.length) $p('#svAddBox').open = true;
     const last = Math.max(0, ...s.servers.map(x => x.checkedAt || 0));
     $p('#svInfo').textContent = !s.servers.length ? 'No servers yet: add one below.'
-      : `${s.servers.filter(x => !x.down).length} of ${s.servers.length} up` + (last ? ` · checked ${new Date(last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '');
+      : `${s.servers.filter(x => !x.down).length} of ${s.servers.length} up` + (last ? ` · checked ${new Date(last).toLocaleTimeString('ru-RU', { hour: 'numeric', minute: '2-digit' })}` : '');
 
     const box = $p('#svList');
     box.innerHTML = '';

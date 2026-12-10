@@ -12,7 +12,8 @@ test('HTTP sources share polling/cache, extract and format without disclosing se
   t.after(() => server.close());
   let poll;
   const tg = { settings: {}, save() {}, every(ms, callback) { assert.equal(ms, 1000); poll = callback; } }, impl = plugin(tg);
-  impl.routes['POST /source']({ local: true, body: { id: 'cpu', source: { url: `http://127.0.0.1:${server.address().port}`, headers: { Authorization: 'Bearer server-secret' }, path: 'metrics.cpu', interval: 1000, format: '{value}%' } } });
+  impl.routes['POST /source']({ local: true, body: { id: 'cpu', name: 'Процессор сервера', source: { url: `http://127.0.0.1:${server.address().port}`, headers: { Authorization: 'Bearer server-secret' }, path: 'metrics.cpu', interval: 1000, format: '{value}%' } } });
+  assert.equal(impl.routes['GET /config']({ local: true }).sourceNames.cpu, 'Процессор сервера');
   const ctx = { query: new URLSearchParams('id=cpu') };
   const replies = await Promise.all([impl.routes['GET /value'](ctx), impl.routes['GET /value'](ctx)]);
   assert.deepEqual(replies, [{ DispData: '64%' }, { DispData: '64%' }]);

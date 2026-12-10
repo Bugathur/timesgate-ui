@@ -26,7 +26,7 @@
     $p('#mwSetup').hidden = s.hasKey;
     $p('#mwKeyRow').style.display = s.hasKey ? '' : 'none';
     p.controls(s.hasKey && !!s.summary);
-    const when = s.checkedAt ? new Date(s.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+    const when = s.checkedAt ? new Date(s.checkedAt).toLocaleTimeString('ru-RU', { hour: 'numeric', minute: '2-digit' }) : '';
     const sum = s.summary;
     $p('#mwInfo').textContent = [s.property, sum && `${sum.areas} areas: ${sum.overdue} overdue, ${sum.dueSoon} due soon, ${sum.ok} up to date${sum.neverMowed ? `, ${sum.neverMowed} never mowed` : ''}`,
       when && 'checked ' + when].filter(Boolean).join(' · ');
@@ -40,7 +40,7 @@
       dot.className = 'mw-dot'; dot.style.background = MW.status[a.status] || MW.status.never;
       tr.children[0].append(dot, a.name);
       tr.children[1].textContent = a.statusText;
-      tr.children[2].textContent = (a.lastMowed ? 'last mowed ' + new Date(a.lastMowed + 'T12:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' }) : 'never mowed')
+      tr.children[2].textContent = (a.lastMowed ? 'last mowed ' + new Date(a.lastMowed + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : 'never mowed')
         + (a.intervalDays ? ` · every ${a.intervalDays} days` : '');
       box.firstChild.append(tr);
     }
