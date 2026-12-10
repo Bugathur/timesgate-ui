@@ -42,5 +42,12 @@ test('independent assignments filter legacy layouts, preserve neighbours, dedupl
   assert.equal(u.assignments[1], 'cpu');
   assert.equal(u.assignments[4], null);
   assert.equal(u.brightness, 70);
+  engine.setOptions(u.id, { assignment: { plugin: 'cpu', screens: [3], replace: true } }); await u.rt.running;
+  assert.deepEqual(u.assignments, [null, null, 'gpu', 'cpu', null]);
+  const beforeInvalid = u.assignments.slice();
+  assert.throws(() => u.assign('cpu', [0, 99]), /Invalid/);
+  assert.deepEqual(u.assignments, beforeInvalid, 'invalid selection is rejected before changing ownership');
+  engine.setOptions(u.id, { assignment: { plugin: 'cpu', screens: [], replace: true } }); await u.rt.running;
+  assert.deepEqual(u.assignments, [null, null, 'gpu', null, null]);
   u.shutdown(); fs.rmSync(dir, { recursive: true });
 });

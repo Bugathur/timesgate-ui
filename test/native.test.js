@@ -6,17 +6,26 @@ test('HTTP sources share polling/cache, extract and format without disclosing se
   let requests = 0;
   const server = http.createServer((req, res) => {
     requests++; assert.equal(req.headers.authorization, 'Bearer server-secret');
-    setTimeout(() => res.end(JSON.stringify({ metrics: { cpu: 64 } })), 30);
+    setTimeout(() => res.end(JSON.stringify({ metrics: { cpu: 64, gpu: 27 } })), 30);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
-  const tg = { settings: {}, save() {} }, impl = plugin(tg);
-  impl.routes['POST /source']({ local: true, body: { id: 'cpu', source: { url: `http://127.0.0.1:${server.address().port}`, headers: { Authorization: 'Bearer server-secret' }, path: 'metrics.cpu', interval: 10000, format: '{value}%' } } });
+  let poll;
+  const tg = { settings: {}, save() {}, every(ms, callback) { assert.equal(ms, 1000); poll = callback; } }, impl = plugin(tg);
+  impl.routes['POST /source']({ local: true, body: { id: 'cpu', source: { url: `http://127.0.0.1:${server.address().port}`, headers: { Authorization: 'Bearer server-secret' }, path: 'metrics.cpu', interval: 1000, format: '{value}%' } } });
   const ctx = { query: new URLSearchParams('id=cpu') };
   const replies = await Promise.all([impl.routes['GET /value'](ctx), impl.routes['GET /value'](ctx)]);
   assert.deepEqual(replies, [{ DispData: '64%' }, { DispData: '64%' }]);
   assert.equal(requests, 1);
   assert.deepEqual(await impl.routes['GET /value'](ctx), { DispData: '64%' });
   assert.equal(requests, 1);
+  impl.routes['POST /source']({ local: true, body: { id: 'gpu', source: { ...tg.settings.sources.cpu, path: 'metrics.gpu' } } });
+  assert.deepEqual(await impl.routes['GET /value']({ query: new URLSearchParams('id=gpu') }), { DispData: '27%' });
+  assert.equal(requests, 1, 'different fields share the same upstream response');
+  await new Promise(resolve => setTimeout(resolve, 1050));
+  poll(); // The server timer acquires both sources with no browser or device activity.
+  const refreshed = await Promise.all(['cpu', 'gpu'].map(id => impl.routes['GET /value']({ query: new URLSearchParams({ id }) })));
+  assert.deepEqual(refreshed, [{ DispData: '64%' }, { DispData: '27%' }]);
+  assert.equal(requests, 2, 'independent polling still shares one upstream request');
   assert.throws(() => impl.routes['GET /config']({ local: false }), /Trusted/);
 });

@@ -49,9 +49,9 @@ const TG = (() => {
       async setLive(on) {
         if (!on && !p.isLive()) return;
         const screens = [...p.el('.pl-controls').querySelectorAll('.pl-screen:checked')].map(e => Number(e.value));
-        await engineCall('options', { assignment: { plugin: on ? id : null, screens: on ? screens : engineState.assignments.flatMap((v, i) => v === id ? [i] : []) } });
+        await engineCall('options', { assignment: { plugin: on ? id : null, replace: !!on, screens: on ? screens : engineState.assignments.flatMap((v, i) => v === id ? [i] : []) } });
         if (on) p.runPreview().catch(() => {});
-        p.info(on ? 'Showing on the Times Gate, and kept updated even with this page closed.' : '');
+        p.info(on && screens.length ? 'Assigned to screens ' + screens.map(i => i + 1).join(', ') + '; unchecked screens released. Updates continue with this page closed.' : 'Plugin screen assignments cleared.');
       },
       // The status text next to the Show buttons.
       info(text) { const s = q('.pl-info'); if (s) s.textContent = text; },
@@ -59,7 +59,7 @@ const TG = (() => {
       controls(visible) { const c = q('.pl-controls'); if (c) c.hidden = !visible; },
       _state(s) {
         const assigned = s.assignments?.some(v => v === id);
-        if (!p._assignmentLoaded && s.assignments) { if (assigned) q('.pl-controls')?.querySelectorAll('.pl-screen').forEach(input => { input.checked = s.assignments[Number(input.value)] === id; }); p._assignmentLoaded = true; }
+        if (p._assignmentUnit !== s.unit && s.assignments) { q('.pl-controls')?.querySelectorAll('.pl-screen').forEach(input => { input.checked = assigned ? s.assignments[Number(input.value)] === id : true; }); p._assignmentUnit = s.unit; }
         const renderGap = q('.pl-render-gap'); if (renderGap && document.activeElement !== renderGap) renderGap.value = (s.timings?.[id]?.renderEveryMs || 0) / 1000;
         const gap = q('.pl-send-gap'); if (gap && document.activeElement !== gap) gap.value = (s.timings?.[id]?.sendEveryMs || 10000) / 1000;
         const cb = q('.pl-live'); if (cb) cb.checked = s.assignments?.some((v, i) => v === id && s.automatic?.[i]) || s.feed === id;

@@ -23,11 +23,11 @@ Every `Unit.rawSend()` uses a shared lane keyed by physical IP. Requests are seq
 
 ## Independent screens
 
-Plugin controls contain five screen checkboxes. Keep updated assigns only those slots; another plugin can own the remaining slots. Sending native content or a clock to one slot releases only that slot. Existing five-screen layouts retain their tile coordinates and panorama offsets. A plugin returning a single job at screen 0 is replicated to its selected slots. Plugin settings remain shared across those slots, as in the original SDK.
+Plugin controls contain five screen checkboxes. Apply screens assigns exactly the checked slots and releases this plugin’s previously owned unchecked slots; another plugin can own the remaining slots. Unchecking all slots and applying removes this plugin’s assignments. SDK additive assignment behavior is retained unless replace is explicitly requested. Sending native content or a clock to one slot releases only that slot. Existing five-screen layouts retain their tile coordinates and panorama offsets. A plugin returning a single job at screen 0 is replicated to its selected slots. Plugin settings remain shared across those slots, as in the original SDK.
 
 The native plugin stores documents in the original Divoom format, supports JSON import/export, editable properties, approximate previews and GIF upload. Native firmware fonts are not browser fonts: previews are approximate. Use NewFlag 0 to update selected TextIds without a background. Initial setup should use NewFlag 1 with a reachable background GIF. Device polling of type 23 values does not cause composition resends.
 
-HTTP source fields: url, method, headers, query, dotted JSON path, interval (milliseconds), and format (`{value}`). Concurrent requests for a source are shared and cached across screens. GET `/value` returns no configuration or headers. Configure/test sources from the local network. Sources are refreshed on demand from device requests; no unnecessary polling while unused.
+HTTP source fields: url, method, headers, query, dotted JSON path, interval (milliseconds), and format (`{value}`). Concurrent requests for a source are shared and cached across screens. GET `/value` returns no configuration or headers. Configure/test sources from the local network. Configured sources are refreshed by an independent server timer and shared with device requests and plugins. The source interval controls acquisition; native update_time controls device HTTP polling; plugin render/send intervals are separate. Failed automatic acquisitions back off for at least ten seconds.
 
 ## Gallery and media
 

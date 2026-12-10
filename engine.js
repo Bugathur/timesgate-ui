@@ -113,7 +113,7 @@ class Unit {
   async nextPicId() {
     const rt = this.rt;
     if (rt.picId === null) {
-      rt.picReset = rt.picReset || this.rawSend({ Command: 'Draw/ResetHttpGifId' }).then(() => { rt.picId = 0; }).finally(() => { rt.picReset = null; });
+      rt.picReset = rt.picReset || this.rawSend({ Command: 'Draw/ResetHttpGifId' }).then(reply => { if (reply.cancelled) throw new Error('Picture ID reset cancelled'); rt.picId = 0; }).finally(() => { rt.picReset = null; });
       await rt.picReset;
     }
     return ++rt.picId;
@@ -201,10 +201,16 @@ class Unit {
       if (every) this.rt.renderTimers.set(id, setInterval(() => this.update(id), every));
     }
   }
-  assign(id, screens = [0, 1, 2, 3, 4], automatic = true) {
+  assign(id, screens = [0, 1, 2, 3, 4], automatic = true, replace = false) {
+    if (!Array.isArray(screens) || screens.some(screen => !Number.isInteger(screen) || screen < 0 || screen > 4)) throw new Error('Invalid screen selection');
     const old = new Set(this.assignments.filter(Boolean));
+    if (replace && id) for (let screen = 0; screen < 5; screen++) {
+      if (this.assignments[screen] === id && !screens.includes(screen)) {
+        this.assignments[screen] = null; this.automatic[screen] = false;
+        this.screenContent[screen] = { type: 'unchanged' }; delete this.rt.sent[screen];
+      }
+    }
     for (const screen of screens) {
-      if (!Number.isInteger(screen) || screen < 0 || screen > 4) throw new Error('Invalid screen');
       this.assignments[screen] = id || null;
       this.automatic[screen] = !!id && automatic;
       this.screenContent[screen] = id ? { type: 'plugin', plugin: id } : { type: 'unchanged' };
@@ -491,7 +497,7 @@ function setOptions(unitId, o) {
   if (o.assignment) {
     const { plugin, screens } = o.assignment;
     if (plugin && !host.hasFeed(plugin)) throw new Error('Unknown plugin');
-    u.assign(plugin, screens);
+    u.assign(plugin, screens, true, !!o.assignment.replace);
   }
   if ('feed' in o && o.feed !== u.feed) u.setFeed(o.feed && host.hasFeed(o.feed) ? o.feed : null);
 }

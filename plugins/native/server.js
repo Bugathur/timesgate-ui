@@ -5,6 +5,7 @@ module.exports = tg => {
   const cache = new Map(), pending = new Map(), applied = new Map();
   const responses = new Map(), requests = new Map(), testing = new Map(), nextPoll = new Map();
   const fs = require('fs'), path = require('path'), crypto = require('crypto');
+  const uploads = process.env.TG_MEDIA_UPLOAD_DIR || path.join(__dirname, '../../uploads');
   const admin = ctx => { if (!ctx.local) throw Object.assign(new Error('Trusted computer required'), { status: 403 }); };
   const validId = id => { if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id || '')) throw new Error('Invalid id'); return id; };
   async function sample(id, force = false) {
@@ -75,7 +76,7 @@ module.exports = tg => {
     readSource: async id => (await sample(validId(id))).DispData,
     routes: {
       'GET /resources': ctx => {
-        admin(ctx); const root = path.join(__dirname, '../../uploads');
+        admin(ctx); const root = uploads;
         return [...fs.readdirSync(root).filter(name => name.endsWith('.gif')).map(name => ({ name, url: (process.env.TG_RESOURCE_BASE_URL || '') + '/uploads/' + encodeURIComponent(name) })), ...require('../../media-library').list().filter(asset => asset.status === 'decoded').map(asset => ({ name: asset.name, url: require('../../media-library').deviceUrl(asset.gifUrl), assetId: asset.id }))];
       },
       'GET /fonts': async ctx => {
@@ -120,8 +121,8 @@ module.exports = tg => {
         const resources = {};
         if (doc.BackgroudGif) {
           const url = new URL(doc.BackgroudGif);
-          if (url.pathname.startsWith('/uploads/')) {
-            const root = path.resolve(__dirname, '../../uploads');
+          if (process.env.TG_RESOURCE_BASE_URL && url.origin === new URL(process.env.TG_RESOURCE_BASE_URL).origin && url.pathname.startsWith('/uploads/')) {
+            const root = path.resolve(uploads);
             const file = path.resolve(root, '.' + decodeURIComponent(url.pathname.slice('/uploads'.length)));
             if (!file.startsWith(root + path.sep)) throw new Error('Invalid local background path');
             if (fs.existsSync(file)) resources[doc.BackgroudGif] = fs.readFileSync(file).toString('base64');
@@ -136,7 +137,7 @@ module.exports = tg => {
           const bytes = Buffer.from(base64, 'base64');
           if (bytes.length > 10 * 1024 * 1024 || bytes.subarray(0, 3).toString() !== 'GIF') throw new Error('Invalid bundled GIF');
           const name = crypto.randomBytes(8).toString('hex') + '.gif';
-          fs.writeFileSync(path.join(__dirname, '../../uploads', name), bytes);
+          fs.writeFileSync(path.join(uploads, name), bytes);
           if (!process.env.TG_RESOURCE_BASE_URL) throw new Error('Configure TG_RESOURCE_BASE_URL first');
           doc.BackgroudGif = process.env.TG_RESOURCE_BASE_URL + '/uploads/' + name;
         }
@@ -148,7 +149,7 @@ module.exports = tg => {
         if (doc.NewFlag === 1 && !doc.BackgroudGif) {
           const base = process.env.TG_RESOURCE_BASE_URL;
           if (!base) throw new Error('Configure TG_RESOURCE_BASE_URL for the native background');
-          const file = path.join(__dirname, '../../uploads/native-blank.gif');
+          const file = path.join(uploads, 'native-blank.gif');
           if (!fs.existsSync(file)) {
             const { GIFEncoder } = require('gifenc'); const gif = GIFEncoder();
             gif.writeFrame(new Uint8Array(128 * 128), 128, 128, { palette: [[0,0,0],[255,255,255]] }); gif.finish(); fs.writeFileSync(file, gif.bytes());
@@ -161,7 +162,8 @@ module.exports = tg => {
         if (unit.hardware !== 402) throw new Error('Native editor currently targets Hardware 402');
         const key = unit.id + ':' + doc.LcdIndex;
         const entry = applied.get(key);
-        const previous = unit.screenContent[doc.LcdIndex]?.type === 'native' && entry?.generation === unit.rt.generation ? entry.document : null;
+        const current = unit.screenContent[doc.LcdIndex];
+        const previous = current?.type === 'native' && entry && JSON.stringify(current.document) === JSON.stringify(entry.document) ? entry.document : null;
         let command = doc;
         if (unit.screenContent[doc.LcdIndex]?.type !== 'native') applied.delete(key);
         if (doc.NewFlag === 1 && previous && previous.BackgroudGif === doc.BackgroudGif) {
