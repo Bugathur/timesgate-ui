@@ -153,12 +153,14 @@
     const style = document.createElement('fieldset'); style.append(text('legend', 'Внешний вид')); root.append(style);
     inputField(style, 'font', 'Шрифт Divoom', item, fonts.length ? fonts.map(font => [font.id, `${font.name} · ${font.high} пикс. (№${font.id})`]) : [[item.font, 'Шрифт №' + item.font]]);
     const grid = document.createElement('div'); grid.className = 'ne-grid'; style.append(grid);
-    inputField(grid, 'color', 'Цвет', item); inputField(grid, 'align', 'Выравнивание', item, [[1,'Слева'],[3,'По центру'],[5,'Справа'],[0,'Режим 0'],[2,'Режим 2'],[4,'Режим 4']]);
+    inputField(grid, 'color', 'Цвет', item); inputField(grid, 'align', 'Отображение текста', item, [[4,'Слева'],[3,'По центру'],[5,'Справа'],[1,'Неподвижная строка'],[0,'Бегущая строка'],[2,'Многострочная прокрутка']]);
     const layout = document.createElement('fieldset'); layout.append(text('legend', 'Расположение, пиксели')); const position = document.createElement('div'); position.className = 'ne-grid'; layout.append(position); root.append(layout);
     for (const [field, title] of [['x','По горизонтали'],['y','По вертикали'],['TextWidth','Ширина области'],['Textheight','Высота области']]) inputField(position, field, title, item, null, { min: field.startsWith('Text') ? 1 : 0, max:128 });
     const extra = document.createElement('details'); extra.append(text('summary', 'Движение текста и ID')); root.append(extra);
-    inputField(extra, 'dir', 'Направление движения', item, [[0,'Влево'],[1,'Вправо'],[2,'Режим прошивки 2'],[3,'Режим прошивки 3']]);
-    inputField(extra, 'speed', 'Скорость (0–100)', item, null, { min:0, max:100 }); inputField(extra, 'TextId', 'ID элемента (0–39)', item, null, { min:0, max:39 });
+    const directions = [[0,'Влево'],[1,'Вправо']];
+    if (![0,1].includes(item.dir)) directions.push([item.dir, `Из импортированного JSON (${item.dir})`]);
+    inputField(extra, 'dir', 'Направление движения', item, directions);
+    inputField(extra, 'speed', 'Скорость (0–100)', item, null, { min:0, max:100 }); inputField(extra, 'TextId', 'ID элемента (2–39)', item, null, { min:2, max:39 });
   }
   function list() {
     const doc = documentValue(); el('element').replaceChildren(...doc.ItemList.map((item, index) => new Option(types[item.type - 1] || 'Элемент', index))); el('element').value = selected;
