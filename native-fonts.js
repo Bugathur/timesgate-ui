@@ -1,5 +1,5 @@
-// Divoom font previews: original cloud resources, matrix layout documented by
-// DivoomDevelop/timesgate_dail_tool/prepare-fonts.py; image containers use servoom.
+// Divoom font previews from original cloud files. Type 0 stores UTF-16 glyphs
+// as 16 little-endian COLUMN words, not rows. Image containers use servoom.
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(process.env.TG_MEDIA_DATA_DIR || path.join(__dirname, 'data'), 'fonts');
@@ -32,11 +32,23 @@ function createFontCatalog({ fetcher = fetch, bridge = request => require('./med
       if (!pending.has(key)) pending.set(key,(async()=>{const r=await fetcher('https://f.divoom-gz.com/'+font.fontUrl,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Файл шрифта: HTTP '+r.status);const chunks=[];let size=0;for await(const chunk of r.body){size+=chunk.length;if(size>10*1024*1024)throw Error('Слишком большой файл шрифта.');chunks.push(chunk);}fs.mkdirSync(root,{recursive:true});fs.writeFileSync(file+'.tmp',Buffer.concat(chunks));fs.renameSync(file+'.tmp',file);})());
       try { await pending.get(key); } finally { pending.delete(key); }
     }
-    const w=Number(font.width),h=Number(font.high),result={id:Number(id),w,h,type:Number(font.type),glyphs:{},missing:[]};
+    const w=Number(font.width),h=Number(font.high),result={id:Number(id),w,h,type:Number(font.type),glyphs:{},advances:{},missing:[]};
     if (font.type === 0 && w<=16 && h<=16) {
       const raw=fs.readFileSync(file);
-      for(const char of chars){const start=256+char.codePointAt(0)*32,mask=Buffer.alloc(w*h);if(start+32<=raw.length)for(let y=0;y<h;y++){const row=raw.readUInt16LE(start+y*2);for(let x=0;x<w;x++)mask[y*w+x]=(row>>x)&1;}
-        if(char===' '||mask.some(Boolean))result.glyphs[char]=mask.toString('base64');else result.missing.push(char);}
+      for (const char of chars) {
+        const start = 256 + char.codePointAt(0) * 32, mask = Buffer.alloc(w * h);
+        let right = -1;
+        if (start + 32 <= raw.length) for (let x = 0; x < w; x++) {
+          const column = raw.readUInt16LE(start + x * 2);
+          for (let y = 0; y < h; y++) if ((column >> y) & 1) { mask[y * w + x] = 1; right = x; }
+        }
+        if (char === ' ' || right >= 0) {
+          result.glyphs[char] = mask.toString('base64');
+          // The matrix dimensions are a maximum cell, not a Latin/Cyrillic glyph width.
+          // Keep the left bearing, trim unused trailing columns and leave one pixel gap.
+          result.advances[char] = (char === ' ' ? Math.max(1, Math.round(h / 4)) : right + 1) + 1;
+        } else result.missing.push(char);
+      }
       return result;
     }
     return bridge({op:'font',source:file,font:{w,h,type:font.type,table:font.charset || ''},chars});
