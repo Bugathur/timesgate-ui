@@ -16,6 +16,7 @@ globalThis.makeCanvas = (w, h) => createCanvas(w, h);
 const { timerDoneFrames, blankFrame, TM_SPEED } = require('./public/render/timer-render.js');
 
 const STATE_FILE = process.env.TG_STATE_FILE || path.join(__dirname, 'engine.json');
+const previewStore = require('./screen-previews').createPreviewStore(path.join(process.env.TG_MEDIA_UPLOAD_DIR || path.join(__dirname,'uploads'), 'screen-previews'));
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 let host = null;  // plugin-host.js
 
@@ -62,6 +63,7 @@ class Unit {
     this.automatic ||= this.assignments.map(Boolean);
     this.screenContent ||= this.assignments.map(plugin => plugin ? { type: 'plugin', plugin } : { type: 'unchanged' });
     this.timings ||= {};
+    this.screenPreviews ||= {};
     if (this.outputPaused && this.ip) transport.pause(this.ip);
     // Not saved: counters, timers and what's on the screens right now.
     Object.defineProperty(this, 'rt', { enumerable: false, value: {
@@ -74,8 +76,29 @@ class Unit {
   // ----- device -----
   async rawSend(payload, valid) {
     if (!this.ip) throw new Error(`${this.label}: not connected yet — open the page and Connect once.`);
-    try { const reply = await transport.send(this.ip, this.hardware, payload, this.token, valid); if (reply.DeviceId && this.deviceId !== reply.DeviceId) { this.deviceId = reply.DeviceId; save(); } return reply; }
-    catch (error) { if (transport.status(this.ip).paused) { this.outputPaused = true; save(); } throw error; }
+    const affected = [...new Set(require('./screen-previews').flatten(payload).filter(p => SCREEN_CMD.test(p.Command)).flatMap(targetScreens))];
+    this.rt.sending ||= {}; this.rt.sendErrors ||= {};
+    for (const screen of affected) { this.rt.sending[screen] = (this.rt.sending[screen] || 0) + 1; delete this.rt.sendErrors[screen]; }
+    try { const reply = await transport.send(this.ip, this.hardware, payload, this.token, valid);
+      if (!reply.cancelled) {
+        const acceptedAt=Date.now();
+        this.rt.previewTail=(this.rt.previewTail || Promise.resolve()).then(async()=>{
+          const captured=await previewStore.capture(this.id,payload);
+          for(const [screen,item]of Object.entries(captured)){
+            if(item.kind==='native'&&item.document.NewFlag===0){
+              const previous=this.screenPreviews[screen]?.document;
+              if(previous){const items=new Map(previous.ItemList.map(i=>[i.TextId,i]));for(const next of item.document.ItemList)items.set(next.TextId,next);item.document={...previous,...item.document,ItemList:[...items.values()]};}
+            }
+            item.updatedAt=acceptedAt;this.screenPreviews[screen]=item;
+          }
+        }).catch(error=>log('Preview:',error.message));
+        await this.rt.previewTail;
+        if (reply.DeviceId && this.deviceId !== reply.DeviceId) this.deviceId = reply.DeviceId;
+        save();
+      }
+      return reply; }
+    catch (error) { for(const screen of affected)this.rt.sendErrors[screen]=error.message; if (transport.status(this.ip).paused) { this.outputPaused = true; save(); } throw error; }
+    finally { for(const screen of affected)this.rt.sending[screen]--; }
   }
   // fromPage: a command the page (or a button) sent — other content replacing what's kept updated.
   async send(payload, fromPage = false, valid) {
@@ -223,7 +246,7 @@ class Unit {
     for (const prior of old) host.live(prior, liveUnits(prior).length > 0);
     for (const current of new Set(this.assignments.filter((id, i) => id && this.automatic[i]))) { host.live(current, true); this.update(current); }
   }
-  rememberContent(screens, content) { for (const screen of screens) this.screenContent[screen] = structuredClone(content); save(); }
+  rememberContent(screens, content) { for (const screen of screens) { this.screenContent[screen] = structuredClone(content); if(content.document)this.screenPreviews[screen]={kind:'native',document:structuredClone(content.document),updatedAt:Date.now()}; } save(); }
   setFeed(feed) { this.assign(feed); }
   async sendOnce(what, screens) {
     if (!host.hasFeed(what)) throw new Error(`Nothing called "${what}" to show`);
@@ -487,7 +510,7 @@ function state(unitId) {
   const base = { units: units.map(x => x.summary()), plugins: host ? host.states(u && u.id) : {} };
   if (!u) return { ...base, unit: null, deviceKnown: false };
   const { feed, noise, lightShow, timer, score, brightness, screenOn } = u;
-  return { ...base, assignments: u.assignments, automatic: u.automatic, screenContent: u.screenContent, timings: u.timings, transport: transport.status(u.ip), unit: u.id, deviceKnown: !!u.ip, feed, noise, lightShow, timer, score, brightness, screenOn };
+  return { ...base, assignments: u.assignments, automatic: u.automatic, screenContent: u.screenContent, screenPreviews:u.screenPreviews, sending:u.rt.sending || {}, sendErrors:u.rt.sendErrors || {}, timings: u.timings, transport: transport.status(u.ip), unit: u.id, deviceKnown: !!u.ip, feed, noise, lightShow, timer, score, brightness, screenOn };
 }
 function setOptions(unitId, o) {
   const u = unit(unitId);

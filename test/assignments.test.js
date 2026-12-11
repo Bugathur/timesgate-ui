@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timesgate-test-'));
 process.env.TG_STATE_FILE = path.join(dir, 'engine.json');
+process.env.TG_MEDIA_UPLOAD_DIR = path.join(dir, 'uploads');
 const transport = require('../device-transport');
 const sent = [];
 transport.send = async (ip, hw, payload, token, valid) => { if (!valid || valid()) sent.push(payload); return { ReturnCode: 0 }; };

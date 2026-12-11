@@ -1,0 +1,25 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const os=require('node:os');
+test('accepted screen previews persist, preserve neighbours and survive failed/cancelled sends',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'timesgate-previews-'));
+  process.env.TG_STATE_FILE=path.join(dir,'engine.json');process.env.TG_MEDIA_UPLOAD_DIR=path.join(dir,'uploads');
+  let result={ReturnCode:0};
+  require('../device-transport').send=async()=>{if(result instanceof Error)throw result;return result;};
+  const engine=require('../engine');engine.init({states:()=>({}),live(){},pageCommand(){},hasFeed:()=>false});
+  const unit=engine.addUnit({ip:'127.0.0.9',hardware:402});t.after(()=>{unit.shutdown();fs.rmSync(dir,{recursive:true,force:true});});
+  const canvas=require('@napi-rs/canvas').createCanvas(128,128),ctx=canvas.getContext('2d');
+  const packet=(screen,color,offset=0)=>{ctx.fillStyle=color;ctx.fillRect(0,0,128,128);return{Command:'Draw/SendHttpGif',LcdArray:[0,1,2,3,4].map(i=>+(i===screen)),PicData:canvas.toBuffer('image/jpeg').toString('base64'),PicOffset:offset,PicSpeed:150};};
+  await unit.rawSend(packet(0,'red'));await unit.rawSend(packet(1,'blue'));
+  const before=structuredClone(unit.screenPreviews);
+  await unit.rawSend(packet(0,'green'));assert.notEqual(unit.screenPreviews[0].url,before[0].url);assert.deepEqual(unit.screenPreviews[1],before[1]);
+  const accepted=structuredClone(unit.screenPreviews);
+  result=new Error('offline');await assert.rejects(unit.rawSend(packet(0,'white')),/offline/);assert.deepEqual(unit.screenPreviews,accepted);
+  result={cancelled:true};await unit.rawSend(packet(1,'white'));assert.deepEqual(unit.screenPreviews,accepted);
+  result={ReturnCode:0};await unit.rawSend([packet(2,'red',0),packet(2,'blue',1)]);
+  assert.match(unit.screenPreviews[2].url,/\.gif\?/);const file=path.join(dir,'uploads',unit.screenPreviews[2].url.split('/uploads/')[1].split('?')[0]);assert.equal(fs.readFileSync(file).subarray(0,3).toString(),'GIF');
+  assert.deepEqual(JSON.parse(fs.readFileSync(process.env.TG_STATE_FILE)).units[0].screenPreviews,unit.screenPreviews);
+  await unit.rawSend({Command:'Channel/SetClockSelectId',ClockId:182,LcdIndex:3});assert.equal(unit.screenPreviews[3].clockId,182);assert.deepEqual(unit.screenPreviews[1],accepted[1]);
+});

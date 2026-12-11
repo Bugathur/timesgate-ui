@@ -44,7 +44,7 @@
       const image = document.createElement('img'); image.src = asset.previewUrl; image.alt = item.name; image.translate = false; image.onload = () => { if (request === serial) { preview.disabled = false; preview.onclick = () => enlarge(asset, item.name); } }; image.onerror = () => { preview.textContent = 'Не удалось загрузить изображение.'; }; preview.replaceChildren(image);
       importButton.disabled = false;
       const note = node('p', `Превью Divoom · ${asset.width}×${asset.height}${asset.frames > 1 ? ' · анимация' : ''}`, 'hint');
-      more.append(note, node('p', result.field === 'ReviewImageUrl' ? 'Панорамное превью всех пяти экранов. Цифры и данные на нём примерные. Это изображение для просмотра, а не отдельный фон экрана.' : 'Графику можно использовать фоном. Уже нарисованные элементы останутся частью изображения.', 'hint'));
+      more.append(note);
       importButton.onclick = async () => { importButton.disabled = true; try { const imported = await api('/import', { metadata: { FileId: result.fileId, FileName: item.name, ClockId: item.id, source: 'clock-preview', previewField: result.field } }); if (imported.status !== 'decoded') throw Error('Оригинал сохранён, но файл не удалось декодировать.'); importButton.textContent = '✓ В библиотеке'; window.dispatchEvent(new Event('tg-media-changed')); message('Графика добавлена в библиотеку: ' + item.name); } catch (error) { message(window.TGI18n.t(error.message), true); importButton.disabled = false; } };
       return true;
     }

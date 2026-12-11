@@ -48,3 +48,32 @@
 В браузере проверены: перенос экрана 3 в новый документ; разные ID для нового A/B; Save-and-show с LcdIndex 2; прямой показ из облачного каталога с targets [2,4]; открытие фактически отправленного документа экрана 4; понятное восстановление при отключённом редакторе; вход/выход из выбора фона; предупреждение только при активной паузе; отсутствие горизонтального переполнения основных разделов при ширине 390 px. Запросы показа подменены mock-ответами. Физические часы не использовались для этих проверок.
 
 Дополнительно на работающем divoom.giga выполнено реальное сохранение временного черновика через /api/native/draft и перезагрузка страницы: восстановились название, текст и экран 3; после восстановления GET /draft вернул draft:null. Тестовые оформления A/B и запросы применения оставались браузерными mock-данными. Пользовательские оформления и назначения не изменялись.
+
+## Single screen row (2026-12-11)
+
+The Screens view has exactly five selectable image cards in one row. The former
+standalone panorama, duplicate black picker and explanatory paragraphs are removed.
+A real wide Divoom review image is clipped into its five square panels in those
+cards; the source is available in the image tooltip. It is not a LAN screenshot.
+
+Each accepted image/animation upload now saves a per-screen JPEG/GIF preview in
+persistent uploads/screen-previews. The engine state includes preview descriptors,
+per-screen sending flags and errors. Native compositions reuse their saved document
+and background; dynamic values use the existing server preview-values endpoint.
+Failed/cancelled sends retain the last successful artwork. Existing plugin render
+and animation contracts and the shared physical-device transport are preserved.
+Browser caching restores images immediately; background catalog requests fill gaps.
+
+Verified with mocked browser state: selecting screen 2 changes only its selection;
+sending shows progress only there; a successful image update replaces only card 2;
+a failed update preserves its image. Real server state was restored afterward.
+At 1440px the five cards share one row; at 390px the same row scrolls horizontally
+without overflowing the page. No device requests were sent in this verification.
+15 automated tests pass, including preview persistence, neighbours, animation,
+rejection/cancellation and existing queue/assignment regressions.
+
+Actual current pixels/active whole-versus-independent mode cannot yet be reliably
+read from the tested 402 APIs. Cloud/catalog previews and accepted-send previews
+are still distinct evidence sources; removing UI prose does not resolve that API
+limitation. In particular, externally changed device content cannot be guaranteed
+synchronized when the cloud response itself is stale.

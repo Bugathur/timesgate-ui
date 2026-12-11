@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timesgate-cadence-'));
 process.env.TG_STATE_FILE = path.join(dir, 'engine.json');
+process.env.TG_MEDIA_UPLOAD_DIR = path.join(dir, 'uploads');
 const transport = require('../device-transport');
 const sent = [];
 transport.send = async (_, __, payload, ___, valid) => { if ((!valid || valid()) && [payload].flat().some(p => p.Command === 'Draw/SendHttpGif')) sent.push(payload); return { ReturnCode: 0 }; };
