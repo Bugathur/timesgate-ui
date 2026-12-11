@@ -159,3 +159,5 @@ header .navigation { display:block; flex:1 0 100%; min-width:0; }
 .plugin-management-actions summary { cursor:pointer; padding:8px; }
 .plugin-management-actions[open] { padding:8px; border:1px solid var(--line); border-radius:8px; }
 .ne-saved-list button { display:flex; align-items:center; gap:16px; }
+/* Keep primary navigation labels distinct on phones instead of squeezing five columns. */
+@media(max-width:700px) { .navigation-tabs { grid-template-columns:repeat(auto-fit,minmax(95px,1fr)); gap:6px; } .navigation-tabs button { min-height:40px; padding:8px; } }
