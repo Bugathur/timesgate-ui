@@ -189,7 +189,7 @@
   <!-- Each enabled plugin's panel goes here (see PLUGINS.md). -->
   <div id="pluginPanels" style="display:contents"></div>
 
-  <section class="wide" id="effects" data-navigation-group="Устройство">
+  <section class="wide" id="effects" data-navigation-group="Контент">
     <h2>Effects</h2>
     <div class="chips" id="fxList"></div>
     <div class="row" style="margin-top:12px">
@@ -262,14 +262,14 @@
       </select>
       <button id="loadFaces">Load</button>
     </div>
-    <p class="hint">Выберите циферблат по превью. Для увеличения нажмите на изображение; установка выполняется отдельной кнопкой.</p><p id="clock-face-status" class="hint" role="status"></p><p id="clock-preview-progress" class="hint"></p><div id="faces" class="list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:520px;overflow:auto"><div style="padding:10px" class="hint">Press Load to browse Divoom's face catalogue. Per-screen faces go to the selected screens.</div></div>
+    <p class="hint">Выберите циферблат по превью. Для увеличения нажмите на изображение; установка выполняется отдельной кнопкой.</p><p id="clock-face-status" class="hint" role="status"></p><p id="clock-preview-progress" class="hint"></p><div id="faces" class="list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:520px;overflow:auto"><div style="padding:10px" class="hint">Каталог загружается при открытии раздела.</div></div>
     <div class="row" style="margin-top:10px">
       <label>Clock ID</label><input type="number" id="clockId" style="width:100px">
       <button id="applyClock">Apply</button>
     </div>
   </section>
 
-  <section id="visualizer" data-navigation-group="Устройство">
+  <section id="visualizer" data-navigation-group="Контент">
     <h2>Visualizer</h2>
     <div class="row">
       <label>Style</label><input type="number" id="eqPos" value="0" min="0">
@@ -293,7 +293,7 @@
   <section id="picture" data-navigation-group="Контент">
     <h2>Picture</h2>
     <div class="row"><input type="file" id="imgFile" accept="image/*" class="grow"></div>
-    <div class="row"><label><input type="checkbox" id="span"> Stretch one picture across all 5 screens</label></div>
+    <div class="row"><label><input type="checkbox" id="span" checked> Stretch one picture across all 5 screens</label></div>
     <div class="row">
       <label>Fit</label>
       <select id="fit"><option value="cover">Fill (crop)</option><option value="contain">Fit (letterbox)</option></select>
@@ -367,9 +367,9 @@
     <h2>Settings</h2>
     <div class="row">
       <label>Clock</label>
-      <div class="seg"><button data-h24="0">12h</button><button data-h24="1">24h</button></div>
+      <div class="seg"><button data-h24="0">12h</button><button data-h24="1">24h</button></div><span class="hint" role="status">Значение не прочитано</span>
       <label>Temp</label>
-      <div class="seg"><button data-temp="0">°C</button><button data-temp="1">°F</button></div>
+      <div class="seg"><button data-temp="0">°C</button><button data-temp="1">°F</button></div><span class="hint" role="status">Значение не прочитано</span>
     </div>
     <div class="row">
       <label for="uploadMode">Multi-screen upload</label>
@@ -721,8 +721,8 @@ $('indepMode').onclick = () => {
 (async () => {
   try {
     const t = await cloud('Channel/GetDialType', null, 'GET');
-    for (const name of t.DialTypeList || []) {
-      const o = document.createElement('option'); o.value = 'type:' + name; o.textContent = 'Per screen: ' + name;
+    for (const name of [...new Set(t.DialTypeList || [])]) {
+      const o = document.createElement('option'); o.value = 'type:' + name; o.textContent = 'Один экран: ' + (window.TGI18n?.t(name)||name);
       $('faceSource').append(o);
     }
   } catch {}
@@ -946,10 +946,11 @@ document.querySelectorAll('[data-noise]').forEach(b => b.onclick = () =>
   b.dataset.noise === '1' ? noiseOn() : cmd({ Command: 'Tools/SetNoiseStatus', NoiseStatus: 0 }));
 
 // ---------- settings ----------
-document.querySelectorAll('[data-h24]').forEach(b => b.onclick = () => cmd({ Command: 'Device/SetTime24Flag', Mode: Number(b.dataset.h24) }));
-document.querySelectorAll('[data-temp]').forEach(b => b.onclick = () => cmd({ Command: 'Device/SetDisTempMode', Mode: Number(b.dataset.temp) }));
+function formatControls(attribute,command){for(const b of document.querySelectorAll('['+attribute+']')){b.setAttribute('aria-pressed','false');b.onclick=async()=>{const group=b.closest('.seg'),status=group.nextElementSibling;group.querySelectorAll('button').forEach(button=>button.disabled=true);status.textContent='Отправляю…';try{const result=await cmd({Command:command,Mode:Number(b.getAttribute(attribute))});checkFaceReply(result);group.querySelectorAll('button').forEach(button=>{const selected=button===b;button.classList.toggle('on',selected);button.setAttribute('aria-pressed',String(selected));});status.textContent='Команда принята';}catch(error){status.textContent='Не отправлено';}finally{group.querySelectorAll('button').forEach(button=>button.disabled=false);}};}}
+formatControls('data-h24','Device/SetTime24Flag');formatControls('data-temp','Device/SetDisTempMode');
+let formatUnit;onEngineState(state=>{if(formatUnit!==state.unit){formatUnit=state.unit;for(const attr of ['data-h24','data-temp']){const buttons=[...document.querySelectorAll('['+attr+']')];buttons.forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false');});buttons[0].closest('.seg').nextElementSibling.textContent='Значение не прочитано';}}});
 $('syncTime').onclick = () => cmd({ Command: 'Device/SetUTC', Utc: Math.floor(Date.now() / 1000) });
-$('readConf').onclick = () => cmd({ Command: 'Channel/GetAllConf' });
+$('readConf').onclick = async()=>{const reply=await cmd({Command:'Channel/GetAllConf'});for(const [attr,keys]of [['data-h24',['Time24Flag','Time24Mode']],['data-temp',['DisTempMode','TempMode']]]){const key=keys.find(k=>reply[k]!==undefined),buttons=[...document.querySelectorAll('['+attr+']')];if(key){buttons.forEach(b=>{const selected=Number(b.getAttribute(attr))===Number(reply[key]);b.classList.toggle('on',selected);b.setAttribute('aria-pressed',String(selected));});buttons[0].closest('.seg').nextElementSibling.textContent='Прочитано с устройства';}else buttons[0].closest('.seg').nextElementSibling.textContent='Устройство не сообщает значение';}};
 $('uploadMode').value = store.get('uploadMode') || 'batch';
 $('uploadMode').onchange = () => store.set('uploadMode', $('uploadMode').value);
 $('reboot').onclick =() => { if (confirm('Reboot the TimesGate?')) cmd({ Command: 'Device/SysReboot' }); };
@@ -1196,7 +1197,10 @@ window.addEventListener('load', async () => {
 </script>
 <script>const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };</script>
 <script src="screen-actions.js"></script>
+<link rel="stylesheet" href="content-picker.css">
 <script src="native-ids.js"></script>
+<script src="native-render.js"></script>
+<script src="content-picker.js"></script>
 <script src="anim.js"></script>
 <script src="effects.js"></script>
 <script src="banner.js"></script>

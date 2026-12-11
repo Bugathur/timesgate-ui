@@ -63,3 +63,19 @@
 .ne-pair button { padding:4px; }
 #native-header-fields,#native-query-fields { margin-bottom:18px; }
 @media(max-width:560px) { .ne-toolbar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:end; } .ne-title { grid-column:1/-1; margin-bottom:8px; } .ne-open { grid-column:1; grid-row:2; min-width:0; } .ne-screen { grid-column:2; grid-row:2; } #native-save { grid-column:1; grid-row:3; } #native-apply { grid-column:2; grid-row:3; } }
+.ne-document-menu { position:relative; }
+#plugin-native .ne-document-menu > summary { color:var(--ink); margin:0; border:1px solid var(--line); padding:11px 14px; border-radius:8px; }
+.ne-document-menu > div { position:absolute; z-index:5; top:calc(100% + 6px); right:0; display:flex; flex-direction:column; gap:4px; min-width:190px; padding:8px; background:var(--panel); border:1px solid var(--line); border-radius:10px; box-shadow:0 6px 24px #0002; }
+.ne-document-menu button { text-align:left; border:0; }
+.ne-edit-history { display:flex; gap:8px; justify-content:center; margin-bottom:16px; }
+.ne-edit-history button { padding:6px 10px; font-size:12px; }
+#native-preview-state { display:block; font-size:12px; }
+.ne-source-context { display:flex; gap:16px; justify-content:space-between; align-items:center; padding:12px; background:var(--field); margin-bottom:20px; border-radius:8px; }
+#native-source-list { display:flex; flex-direction:column; gap:6px; }
+#native-source-list button { text-align:left; overflow-wrap:anywhere; }
+#native-source-list [aria-pressed=true] { border-color:var(--accent); }
+.ne-font-choice { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; }
+.ne-font-choice canvas { width:128px; height:32px; image-rendering:pixelated; background:#141820; }
+.ne-saved-list { display:flex; flex-direction:column; gap:8px; }
+.ne-saved-list button { text-align:left; }
+@media(max-width:560px) { .ne-toolbar { grid-template-columns:1fr 1fr; } .ne-document-menu { grid-column:1; grid-row:2; } .ne-screen { grid-column:2; grid-row:2; } .ne-source-context { align-items:flex-start; } }

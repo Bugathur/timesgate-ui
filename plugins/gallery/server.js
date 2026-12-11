@@ -44,6 +44,12 @@ module.exports = tg => {
     'GET /browse': ctx => media.browse(Object.fromEntries(ctx.query)),
     'GET /preview': ctx => media.remote({ FileId: ctx.query.get('fileId') }),
     'POST /import': ctx => { admin(ctx); return media.remote(ctx.body.metadata, true); },
+    'POST /import-url': async ctx => {
+      admin(ctx); const url=new URL(ctx.body.url);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('Укажите HTTP- или HTTPS-ссылку на изображение.');
+      const response=await fetch(url,{signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('Не удалось загрузить файл: HTTP '+response.status);
+      const chunks=[];let size=0;for await(const chunk of response.body){size+=chunk.length;if(size>20*1024*1024)throw Error('Файл больше 20 МБ.');chunks.push(chunk);}
+      return media.upload(Buffer.concat(chunks),decodeURIComponent(url.pathname.split('/').pop())||'Изображение по ссылке');
+    },
     'POST /upload': ctx => { admin(ctx); return media.upload(ctx.raw, ctx.query.get('name') || 'Uploaded resource'); },
     'GET /library': () => media.list(),
     'POST /rename': ctx => { admin(ctx); return media.rename(ctx.body.id, ctx.body.name); },

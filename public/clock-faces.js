@@ -76,3 +76,5 @@
     finally { if (request === serial) $('loadFaces').disabled = false; }
   };
 })();
+window.TGClockFaces={openForScreen:async screen=>{TGScreenActions.focus(screen);let option=[...$('faceSource').options].find(o=>o.value.startsWith('type:'));if(!option){const t=await cloud('Channel/GetDialType',null,'GET');for(const name of [...new Set(t.DialTypeList||[])])if(![...$('faceSource').options].some(o=>o.value==='type:'+name))$('faceSource').add(new Option('Один экран: '+(window.TGI18n?.t(name)||name),'type:'+name));option=[...$('faceSource').options].find(o=>o.value.startsWith('type:'));}if(option)$('faceSource').value=option.value;TGNavigation.open('clock-faces');if(!$('loadFaces').disabled)$('faceSource').onchange();}};
+window.addEventListener('tg-navigation-change',event=>{if(event.detail.id==='clock-faces'&&!$('faces').querySelector('.clock-face-card'))$('loadFaces').click();});

@@ -50,7 +50,7 @@ let sceneBusy = false;
 async function applyScene(sc) {
   if (sceneBusy) return;
   sceneBusy = true;
-  $('sceneStatus').textContent = `Setting up ${sc.name}…`;
+  $('sceneStatus').textContent = 'Применяю сцену «'+sc.name+'»…';
   try {
     if (sc.brightness != null) {
       $('bright').value = sc.brightness; $('brightVal').textContent = sc.brightness;
@@ -58,21 +58,23 @@ async function applyScene(sc) {
       await cmd({ Command: 'Channel/SetBrightness', Brightness: sc.brightness }, true);
     }
     await applyLights(sc.lights);
-    await applyContent(sc.content);
-    $('sceneStatus').textContent = `${sc.name} is on.`;
-  } catch {
-    $('sceneStatus').textContent = 'Something went wrong — see log.';
+    if(sc.screens)await applyScreenScene(sc.screens);else await applyContent(sc.content);
+    $('sceneStatus').textContent = 'Сцена «'+sc.name+'» применена';
+  } catch(error) {
+    $('sceneStatus').textContent = 'Не удалось применить сцену: '+(window.TGI18n?.t(error.message)||error.message);
   } finally { sceneBusy = false; }
 }
 
-function saveCurrentScene() {
-  const name = prompt('Name for this scene?', 'Моя сцена');
-  if (!name) return;
-  const scene = { name, brightness: Number($('bright').value), lights: lastLights, content: lastContent };
-  if (!scene.content) $('sceneStatus').textContent = 'Saved. (Pictures and GIF files can\'t be stored in a scene, so the screens are left as they are.)';
-  else $('sceneStatus').textContent = `Saved "${name}".`;
-  saveScenes([...loadScenes(), scene]);
-  drawScenes();
+async function saveCurrentScene() {
+  const state=TG.state,contents=state?.screenContent||[],whole=contents.length===5&&contents.every(c=>c.type==='clock'&&c.command==='Channel/Set5LcdWholeClockId'&&c.clockId===contents[0].clockId);
+  const screens=Array.from({length:5},(_,screen)=>{const c=structuredClone(contents[screen]||{});if(c.type==='native'&&c.document||c.assetId||c.type==='plugin'&&c.plugin||c.type==='clock'&&c.clockId&&(c.command!=='Channel/Set5LcdWholeClockId'||whole))return {screen,content:c,automatic:!!state.automatic?.[screen]};return {screen,unsupported:true};});
+  const dialog=document.createElement('dialog');dialog.className='content-picker';const title=document.createElement('h2');title.textContent='Сохранить сцену';const label=document.createElement('label');label.textContent='Название сцены';const input=document.createElement('input');input.value='Моя сцена';label.append(input);const list=document.createElement('ul');for(const entry of screens){const item=document.createElement('li');item.textContent='Экран '+(entry.screen+1)+': '+(entry.unsupported?'содержимое не войдёт в сцену':TGScreenActions.describe(entry.content));list.append(item);}const scope=document.createElement('p');scope.className='hint';scope.textContent='Сцена сохраняется в этом браузере.';const save=document.createElement('button'),cancel=document.createElement('button');save.textContent=screens.some(s=>s.unsupported)?'Сохранить доступные назначения':'Сохранить сцену';save.className='primary';cancel.textContent='Отмена';cancel.onclick=()=>dialog.close();save.onclick=()=>{if(!input.value.trim()){input.focus();return;}const scene={name:input.value.trim(),brightness:Number($('bright').value),lights:lastLights,screens};saveScenes([...loadScenes(),scene]);drawScenes();$('sceneStatus').textContent='Сцена сохранена';dialog.close();};dialog.append(title,label,list,scope,save,cancel);document.body.append(dialog);dialog.showModal();dialog.onclose=()=>dialog.remove();
+}
+async function applyScreenScene(screens){
+  const whole=screens.length===5&&screens.every(s=>s.content?.type==='clock'&&s.content.command==='Channel/Set5LcdWholeClockId'&&s.content.clockId===screens[0].content.clockId);
+  if(whole)return checkFaceReply(await cmd({Command:'Channel/Set5LcdWholeClockId',ClockId:screens[0].content.clockId}));
+  const plugins=new Map();for(const entry of screens){if(entry.unsupported)continue;const c=entry.content,i=entry.screen;if(c.type==='plugin'){const key=c.plugin+':'+entry.automatic;if(!plugins.has(key))plugins.set(key,{plugin:c.plugin,automatic:entry.automatic,screens:[]});plugins.get(key).screens.push(i);}else if(c.type==='native'){const r=await TG.plugin('native').api('/apply',{document:{...c.document,LcdIndex:i},id:c.compositionId,name:c.name});if(r.cancelled)throw Error('Отправка отменена');}else if(c.assetId){const r=await TG.plugin('gallery').api('/show',{id:c.assetId,screens:[i]});if(r.cancelled)throw Error('Отправка отменена');}else if(c.type==='clock')await perScreen(screen=>({Command:'Channel/SetClockSelectId',ClockId:c.clockId,LcdIndex:screen}),checkFaceReply,[i]);}
+  for(const entry of plugins.values())if(entry.automatic)await engineCall('options',{assignment:{plugin:entry.plugin,screens:entry.screens,replace:true}});else await engineCall('send',{what:entry.plugin,screens:entry.screens});
 }
 
 function drawScenes() {
@@ -99,6 +101,7 @@ function drawScenes() {
   loadScenes().forEach((sc, i) => add(sc, true, i));
 }
 function describeScene(sc) {
+  if(sc.screens)return sc.screens.map(s=>'Экран '+(s.screen+1)+': '+(s.unsupported?'без изменений':TGScreenActions.describe(s.content))).join('\n');
   const c = sc.content;
   const what = !c ? 'screens unchanged' : c.type === 'effect' ? `effect: ${EFFECTS[c.fx]?.name || c.fx}`
     : c.type === 'banner' ? `banner: "${c.opts.text}"` : c.type === 'face' ? `clock face #${c.id}`

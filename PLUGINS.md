@@ -232,6 +232,7 @@ row goes at the end. That row appears only for plugins with `render`. Give eleme
 | `await p.api(path, body?)` | Call your routes: GET without a body, POST (JSON) with one. The selected Times Gate goes along as `ctx.unit`. Throws the server's error message. |
 | `p.onState(fn)` | `fn(state)` with your server `state()`, now and whenever it's polled (every 3 s) |
 | `p.show()`, `p.setLive(on)`, `p.isLive()` | Same as the standard buttons |
+| `p.prepare = async () => { … }` | Optional: validate and save the panel before showing or enabling an assignment. A rejected promise cancels that action. Does not run when stopping a plugin. |
 | `p.runPreview()` | Run `p.preview` and animate the tiles |
 | `p.info(text)` | Status text next to the buttons |
 | `p.controls(visible)` | Hide the standard row (e.g. until set up) |

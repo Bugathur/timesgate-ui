@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """JSON subprocess adapter around the unmodified servoom library, not a second service."""
 import json
+import base64
 import logging
 import os
 import sys
@@ -114,6 +115,27 @@ def main(request):
         except Exception as error:
             return dict(status='unsupported', format=Path(request['source']).read_bytes()[0] if Path(request['source']).stat().st_size else None,
                         error=str(error))
+    if operation == 'font':
+        font = request['font']
+        w, h = int(font['w']), int(font['h'])
+        if not (1 <= w <= 128 and 1 <= h <= 128):
+            raise ValueError('Unsupported glyph dimensions')
+        bean = PixelBeanDecoder.decode_file(request['source'])
+        glyphs, missing = {}, []
+        table = font['table']
+        for char in request['chars']:
+            if char not in table or table.index(char) >= bean.total_frames:
+                missing.append(char)
+                continue
+            image = bean.get_frame_image(table.index(char) + 1).convert('RGBA').crop((0, 0, w, h))
+            output = bytearray()
+            for r, g, b, a in image.getdata():
+                if font['type'] == 3:
+                    output.extend((r, g, b, a if r or g or b else 0))
+                else:
+                    output.append(1 if (r,g,b) == (255,255,255) else 2 if (r,g,b) == (255,0,0) else 0)
+            glyphs[char] = base64.b64encode(output).decode('ascii')
+        return dict(w=w, h=h, type=font['type'], glyphs=glyphs, missing=missing)
     if operation == 'categories':
         return [dict(id=value.value, name=value.name.replace('_', ' ').title()) for value in GalleryCategory]
     if operation == 'cloud':

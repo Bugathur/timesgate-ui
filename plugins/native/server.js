@@ -8,6 +8,7 @@ module.exports = tg => {
   const responses = new Map(), requests = new Map(), testing = new Map(), nextPoll = new Map();
   const fs = require('fs'), path = require('path'), crypto = require('crypto');
   const uploads = process.env.TG_MEDIA_UPLOAD_DIR || path.join(__dirname, '../../uploads');
+  const fonts = require('../../native-fonts').createFontCatalog();
   const nativeIds = require('../../public/native-ids');
   const admin = ctx => { if (!ctx.local) throw Object.assign(new Error('Trusted computer required'), { status: 403 }); };
   const validId = id => { if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id || '')) throw new Error('Invalid id'); return id; };
@@ -35,6 +36,7 @@ module.exports = tg => {
         })());
         try { raw = await requests.get(requestKey); } finally { requests.delete(requestKey); }
       }
+      if (source.inspect) return { raw };
       let value = raw;
       for (const key of (source.path || '').split('.').filter(Boolean)) value = value?.[key];
       if (value === undefined || value === null || typeof value === 'object') throw new Error('Source field must be a scalar');
@@ -93,22 +95,22 @@ module.exports = tg => {
         admin(ctx); const root = uploads;
         return [...fs.readdirSync(root).filter(name => name.endsWith('.gif')).map(name => ({ name, url: (require('../../resource-settings').get() || '') + '/uploads/' + encodeURIComponent(name) })), ...require('../../media-library').list().filter(asset => asset.status === 'decoded').map(asset => ({ name: asset.name, url: require('../../media-library').deviceUrl(asset.gifUrl), assetId: asset.id }))];
       },
-      'GET /fonts': async ctx => {
-        const unit = tg.units().find(u => u.id === ctx.unit) || tg.units()[0];
-        if (!unit?.deviceId) throw new Error('Connect or discover the device first to load its font catalog');
-        const response = await fetch('https://app.divoom-gz.com/Device/GetTimeDialFontList', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ DeviceId: unit.deviceId, DeviceType: 'LCD', Hardware: unit.hardware }), signal: AbortSignal.timeout(10000),
-        });
-        if (!response.ok) throw new Error('Font catalog HTTP ' + response.status);
-        return response.json();
-      },
+      'GET /fonts': ctx => fonts.catalog(tg.units().find(u => u.id === ctx.unit) || tg.units()[0]),
+      'GET /font-glyphs': ctx => { admin(ctx); return fonts.glyphs(tg.units().find(u => u.id === ctx.unit) || tg.units()[0], ctx.query.get('id'), ctx.query.get('text') || 'Аа 0123'); },
       'GET /config': ctx => { admin(ctx); const {drafts,...settings}=tg.settings;return { ...settings, resourceBase: require('../../resource-settings').get() || '' }; },
       'POST /source': ctx => { admin(ctx); const id = validId(ctx.body.id); tg.settings.sources[id] = ctx.body.source; if (typeof ctx.body.name === 'string') tg.settings.sourceNames[id] = ctx.body.name.slice(0, 64); cache.delete(id); nextPoll.delete(id); tg.save(); return { ok: true }; },
       'POST /test': async ctx => {
         admin(ctx); if (!ctx.body.source) return sample(validId(ctx.body.id), true);
         const id = '__test_' + crypto.randomBytes(8).toString('hex'); testing.set(id, ctx.body.source);
         try { return await sample(id, true); } finally { testing.delete(id); cache.delete(id); }
+      },
+      'POST /inspect-source': async ctx => {
+        admin(ctx); const id='__inspect_'+crypto.randomBytes(8).toString('hex');
+        testing.set(id,{...ctx.body.source,inspect:true});
+        try { const {raw}=await sample(id,true); const fields=[];
+          function visit(value,parts,depth){if(fields.length>=200||depth>12)return;if(value!==null&&typeof value==='object'){for(const [key,child]of Object.entries(value))visit(child,[...parts,key],depth+1);}else if(value!==null)fields.push({path:parts.join('.'),value});}
+          visit(raw,[],0); return {fields};
+        } finally {testing.delete(id);cache.delete(id);}
       },
       'GET /value': async ctx => { console.log(JSON.stringify({ metric: ctx.query.get('id'), client: ctx.req?.socket?.remoteAddress })); const { DispData } = await sample(validId(ctx.query.get('id'))); return { DispData }; },
       'POST /preview-values': async ctx => {

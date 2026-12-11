@@ -20,15 +20,17 @@
     return {button,picture,caption,badge,canvas:button.querySelector('canvas'),request:0};
   });
   function cache() { try { localStorage.setItem('tg-screen-artwork-'+activeUnit,JSON.stringify(descriptors)); } catch {} }
+  let actionsKey;
   function updateCurrent() {
     const screen=TGScreenActions.focused, content=state?.screenContent?.[screen];
+    const nextKey=JSON.stringify([activeUnit,screen,content?.type,content?.plugin,content?.compositionId,content?.document]);if(nextKey===actionsKey)return;actionsKey=nextKey;
     title.textContent='Экран '+(screen+1); actions.replaceChildren();
     if(content?.document)action('Редактировать оформление',async()=>{if(await nativeEditor().openDocument(content,screen))TGNavigation.open('plugin-native');},true);
     else if(content?.plugin)action('Настроить плагин',()=>TGNavigation.open('plugin-'+content.plugin),true);
     action('Создать оформление',async()=>{if(await nativeEditor().create({screen}))TGNavigation.open('plugin-native');},!content||content.type==='unchanged');
     action('Выбрать графику',()=>TGMediaLibrary.open());
-    action('Выбрать циферблат',()=>TGNavigation.open('clock-faces'));
-    action('Выбрать плагин',()=>{window.dispatchEvent(new CustomEvent('tg-plugin-target',{detail:{screen}}));TGNavigation.openGroup('Плагины');});
+    action('Выбрать циферблат',()=>window.TGClockFaces.openForScreen(screen));
+    action('Выбрать плагин',()=>window.TGChoosePlugin(screen));
     if(content?.plugin)action('Снять плагин',()=>engineCall('options',{assignment:{plugin:null,screens:[screen]}}));
   }
   function badge(screen,text,error=false) { const t=tiles[screen];t.badge.textContent=text;t.badge.hidden=!text;t.button.classList.toggle('screen-error',error);t.button.setAttribute('aria-busy',String(!!text&&!error)); }
@@ -74,10 +76,9 @@
     finally {if(request===t.request)t.loading=false;}
   }
   function drawNative(canvas,doc,values){
-    const ctx=canvas.getContext('2d');ctx.clearRect(0,0,128,128);const now=new Date(),pad=n=>String(n).padStart(2,'0');
-    const clocks={1:pad(now.getSeconds()),2:pad(now.getMinutes()),3:pad(now.getHours()),5:pad(now.getHours())+':'+pad(now.getMinutes()),6:now.toLocaleTimeString('ru-RU'),7:String(now.getFullYear()),8:String(now.getDate()),9:String(now.getMonth()+1),12:now.toLocaleDateString('ru-RU')};
-    for(const item of doc.ItemList||[]){const size=Math.min(item.Textheight,14);ctx.save();ctx.beginPath();ctx.rect(item.x,item.y,item.TextWidth,item.Textheight);ctx.clip();ctx.fillStyle=item.color;ctx.font=size+'px sans-serif';ctx.textAlign=item.align===3?'center':item.align===5?'right':'left';const x=item.x+(ctx.textAlign==='center'?item.TextWidth/2:ctx.textAlign==='right'?item.TextWidth:0);ctx.fillText(item.type===22?item.TextString:item.type===23?(values[item.TextId]||''):clocks[item.type]||'',x,item.y+size);ctx.restore();}
+    TGNativeRender.draw(canvas,doc,values,performance.now(),()=>TGNativeRender.draw(canvas,doc,values));
   }
+
   async function clockDescriptor(id,screen,whole){
     const key=activeUnit+':'+id;if(!resolved.has(key)){if(!pending.has(key))pending.set(key,fetch('/api/gallery/clock-preview?unit='+encodeURIComponent(activeUnit)+'&clockId='+id).then(async r=>{const data=await r.json();if(!r.ok||!data.asset?.previewUrl)throw Error(data.error||'Нет превью');resolved.set(key,data);return data;}).finally(()=>pending.delete(key)));await pending.get(key);}
     const result=resolved.get(key),asset=result.asset;

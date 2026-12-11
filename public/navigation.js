@@ -52,15 +52,20 @@
     const target = legacy?.[1] === 'text' ? 'legacy-text' : legacy?.[1];
     return target && sections.some(section => section.id === target) ? target : id;
   }
-  function show(id, persist = true) {
+  const positions=new Map();let rendered='';
+  function show(id, persist = true, fromHistory=false) {
     id = resolve(id);
     const sec = sections.find(s => s.id === id); if (!sec) return;
+    const previous=active;if(previous!==id)positions.set(previous,window.scrollY);
     active = id; group = category(sec);
     sections.forEach(s => s.classList.toggle('navigation-hidden', s !== sec));
     if (persist) { requested = ''; localStorage.setItem('tg-navigation', id); }
+    if(persist&&!fromHistory&&location.hash!=='#'+id)history.pushState(null,'','#'+id);
     refresh();
+    if(previous!==id){window.dispatchEvent(new CustomEvent('tg-navigation-change',{detail:{id,previous}}));if(fromHistory)requestAnimationFrame(()=>window.scrollTo(0,positions.get(id)||0));}
   }
   function refresh() {
+    const signature=JSON.stringify([group,active,sections.map(s=>[s.id,s.querySelector('h2')?.textContent])]);if(signature===rendered)return;rendered=signature;
     tabs.replaceChildren();
     for (const name of groups) {
       const button = document.createElement('button'); button.textContent = name;
@@ -70,7 +75,7 @@
     }
     const direct = group === 'Контент' || group === 'Экраны';
     links.replaceChildren(); links.hidden = !direct; select.hidden = direct;
-    const names = { 'plugin-gallery': 'Библиотека и каталог', 'plugin-native': 'Редактор оформлений', 'clock-faces': 'Циферблаты', 'text-banner': 'Баннер', picture: 'Панорама' };
+    const names = { 'plugin-gallery': 'Библиотека и каталог', 'plugin-native': 'Редактор оформлений', 'clock-faces': 'Циферблаты', 'text-banner': 'Баннер', picture: 'Панорама', effects:'Эффекты',visualizer:'Визуализатор часов' };
     if (direct) for (const section of sections.filter(section => category(section) === group && !section.dataset.compatibility)) {
       const button = document.createElement('button'); button.textContent = names[section.id] || section.querySelector('h2').textContent;
       button.dataset.section = section.id; button.classList.toggle('on', section.id === active); button.setAttribute('aria-current', section.id === active ? 'page' : 'false');
@@ -98,7 +103,7 @@
   select.onchange = () => { if (select.value) { const id = select.value; show(id); } };
   window.TGNavigation = { openGroup: name => { const section = name === 'Плагины' ? sections.find(section => section.id === 'plugins') : sections.find(section => category(section) === name); if(section)show(section.id); }, open: id => { scan(); show(id); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
   new MutationObserver(scan).observe(document.querySelector('#pluginPanels'), { childList: true });
-  window.addEventListener('hashchange', () => { if (/^#[\w-]+$/.test(location.hash)) { requested = location.hash.slice(1); scan(); } });
+  window.addEventListener('hashchange', () => { if (/^#[\w-]+$/.test(location.hash)) { requested='';show(location.hash.slice(1),true,true); } });
   window.addEventListener('tg-language-ready', refresh);
   window.addEventListener('tg-navigation-updated', scan);
   scan();

@@ -97,5 +97,5 @@
   function setPicking(value){pickingBackground=value;el('pick-context').hidden=!value;renderLibrary();if(lastMetadata.length)renderMetadata(lastMetadata);}
   function openLibrary(pick){setPicking(pick);tab('local');window.TGNavigation?.open('plugin-gallery');}
   el('pick-cancel').onclick=()=>{setPicking(false);window.TGNavigation.open('plugin-native');};
-  window.TGMediaLibrary={open:()=>openLibrary(false),pickBackground:()=>openLibrary(true),refresh:library};
+  window.TGMediaLibrary={open:()=>openLibrary(false),pick:options=>TGContentPicker.pick(options),pickBackground:async()=>{const asset=await TGContentPicker.pick({title:'Фон оформления'});if(asset)await background(asset);},refresh:library};
 })();

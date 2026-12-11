@@ -50,6 +50,7 @@ const TG = (() => {
       },
       async show() {
         if(![...p.el('.pl-controls').querySelectorAll('.pl-screen:checked')].length)throw Error('Выберите экран для плагина.');
+        if(p.prepare)await p.prepare();
         p.runPreview().catch(() => {});
         try {
           await engineCall('send', { what: id, screens: [...p.el('.pl-controls').querySelectorAll('.pl-screen:checked')].map(e => Number(e.value)) });
@@ -61,6 +62,7 @@ const TG = (() => {
       async setLive(on) {
         if (!on && !engineState?.assignments?.includes(id) && !p.isLive()) return;
         if (on && ![...p.el('.pl-controls').querySelectorAll('.pl-screen:checked')].length) throw new Error('Выберите хотя бы один экран.');
+        if(on&&p.prepare)await p.prepare();
         const screens = [...p.el('.pl-controls').querySelectorAll('.pl-screen:checked')].map(e => Number(e.value));
         await engineCall('options', { assignment: { plugin: on ? id : null, replace: !!on, screens: on ? screens : engineState.assignments.flatMap((v, i) => v === id ? [i] : []) } });
         if (on) p.runPreview().catch(() => {});
@@ -212,6 +214,7 @@ async function loadPlugins() {
       if (pl.panel || pl.feed) buildSection(pl, html);
       TG.plugin(pl.id);
       for (const s of pl.scripts) await loadScript(`/plugins/${pl.id}/${s}`);
+      const preview=TG.plugin(pl.id).el('.pl-preview');if(preview)preview.hidden=typeof TG.plugin(pl.id).preview!=='function';
     } catch (e) { log(`Plugin ${pl.name}: ${e.message}`, 'e'); }
   }
   if (TG.state) applyEngineState(TG.state);
@@ -251,6 +254,7 @@ function drawPluginList(d) {
     small.textContent = pl.description;
     if (pl.error) { small.textContent = 'Failed to load: ' + pl.error; small.className = 'err'; }
     if(pl.enabled && (pl.panel||pl.feed)){const open=document.createElement('button');open.textContent='Открыть';open.onclick=()=>window.TGNavigation.open('plugin-'+pl.id);row.append(open);}
+    const more=document.createElement('details'),menu=document.createElement('summary');more.className='plugin-management-actions';menu.textContent='Действия';more.append(menu,...row.querySelectorAll('.pl-move,.danger'));row.append(more);
     const cb = row.querySelector('input');
     cb.checked = pl.enabled;
     cb.onchange = async () => {
@@ -305,3 +309,9 @@ $('plClearPin').onclick = async () => {
 };
 
 loadPlugins();
+
+// Content assignment is separate from plugin installation and administration.
+window.TGChoosePlugin=async screen=>{
+  const dialog=document.createElement('dialog');dialog.className='content-picker';const heading=document.createElement('h2');heading.textContent='Плагин для экрана '+(screen+1);const list=document.createElement('div');list.className='ne-saved-list';const close=document.createElement('button');close.textContent='Отмена';close.onclick=()=>dialog.close();dialog.append(heading,list,close);document.body.append(dialog);dialog.showModal();
+  try{const response=await fetch('/api/plugins'),data=await response.json();for(const pl of data.plugins.filter(p=>p.feed&&p.enabled&&!p.error)){const button=document.createElement('button');button.textContent=pl.name;const description=document.createElement('small');description.textContent=window.TGI18n?.t(pl.description)||pl.description;button.append(document.createElement('br'),description);button.onclick=()=>{window.dispatchEvent(new CustomEvent('tg-plugin-target',{detail:{screen}}));TGNavigation.open('plugin-'+pl.id);dialog.close();};list.append(button);}if(!list.children.length)list.textContent='Нет включённых плагинов для экранов.';const manage=document.createElement('button');manage.textContent='Управление плагинами';manage.onclick=()=>{TGNavigation.open('plugins');dialog.close();};list.append(manage);}catch(error){list.textContent=error.message;}dialog.onclose=()=>dialog.remove();
+};
