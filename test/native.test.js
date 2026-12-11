@@ -30,3 +30,17 @@ test('HTTP sources share polling/cache, extract and format without disclosing se
   assert.equal(requests, 2, 'independent polling still shares one upstream request');
   assert.throws(() => impl.routes['GET /config']({ local: false }), /Trusted/);
 });
+test('editor recovery drafts survive plugin reinitialization without appearing in general configuration', () => {
+  const tg={settings:{},save(){}};
+  const first=plugin(tg),key='browser-one';
+  const document={Command:'Draw/SendHttpItemList',LcdIndex:2,NewFlag:1,BackgroudGif:'http://192.168.1.75/bg.gif',ItemList:[]};
+  const draft={document,name:'Не потерять',sourceDirty:true,fields:{'native-source-headers':'{"Authorization":"server-secret"}'}};
+  first.routes['POST /draft']({local:true,body:{key,draft}});
+  const restarted=plugin(tg);
+  assert.deepEqual(restarted.routes['GET /draft']({local:true,query:new URLSearchParams({key})}).draft,draft);
+  assert.equal(restarted.routes['GET /draft']({local:true,query:new URLSearchParams({key:'browser-two'})}).draft,null);
+  assert.equal(restarted.routes['GET /config']({local:true}).drafts,undefined);
+  assert.throws(()=>restarted.routes['GET /draft']({local:false,query:new URLSearchParams({key})}),/Trusted/);
+  restarted.routes['POST /draft']({local:true,body:{key,draft:null}});
+  assert.equal(restarted.routes['GET /draft']({local:true,query:new URLSearchParams({key})}).draft,null);
+});

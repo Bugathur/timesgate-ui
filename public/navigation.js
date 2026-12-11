@@ -5,31 +5,31 @@
   const connection = header.querySelector('.row');
   const device = document.createElement('section');
   device.id = 'device-connection'; device.className = 'wide';
-  device.innerHTML = '<h2>Подключение устройства</h2>';
-  device.append(connection); document.querySelector('main').prepend(device);
-  const controls = document.querySelector('#assignment-status').nextElementSibling;
-  const status = document.createElement('div'); status.className = 'navigation-status';
-  const screenStatus = document.createElement('details'); screenStatus.className = 'navigation-screen-status';
-  const screenSummary = document.createElement('summary'); screenSummary.textContent = 'Состояние экранов'; screenStatus.append(screenSummary, document.querySelector('#assignment-status'));
-  const narrow = matchMedia('(max-width:700px)'); const compactStatus = () => { screenStatus.open = !narrow.matches; }; compactStatus(); narrow.addEventListener('change', compactStatus);
-  status.append(screenStatus, controls); header.append(status);
+  device.innerHTML = '<h2>Подключение устройства</h2>'; device.dataset.navigationGroup = 'Устройство';
+  device.append(connection); document.querySelector('main').prepend(device); device.append(document.querySelector('#found'));
+  const transport = document.createElement('section'); transport.id = 'device-output'; transport.dataset.navigationGroup = 'Устройство';
+  transport.innerHTML = '<h2>Отправка на устройство</h2><p class="hint">Пауза временно останавливает передачу команд и автоматических обновлений. Изображения на часах остаются. После возобновления передаётся актуальное состояние.</p>';
+  transport.append(document.querySelector('#transport-controls')); device.after(transport);
+  const warning = document.createElement('div'); warning.className = 'transport-warning'; warning.hidden = true; warning.setAttribute('role', 'status');
+  warning.append(document.createTextNode('Отправка на устройство приостановлена. '));
+  const openTransport = document.createElement('button'); openTransport.textContent = 'Открыть управление отправкой'; openTransport.onclick = () => show('device-output'); warning.append(openTransport); header.after(warning);
+  onEngineState(state => { warning.hidden = !state.transport?.paused; document.querySelector('#transport-state').textContent = state.transport?.paused ? 'Отправка приостановлена' : 'Отправка работает'; });
   const nav = document.createElement('nav'); nav.className = 'navigation'; nav.setAttribute('aria-label', 'Разделы приложения');
   const tabs = document.createElement('div'); tabs.className = 'navigation-tabs';
   const select = document.createElement('select'); select.setAttribute('aria-label', 'Раздел');
-  const search = document.createElement('input'); search.type = 'search'; search.placeholder = 'Найти раздел или плагин…'; search.setAttribute('aria-label', search.placeholder);
-  const screenPicker = document.createElement('div'); screenPicker.className = 'navigation-screens'; screenPicker.textContent = 'Целевые экраны: ';
-  for (let i = 0; i < 5; i++) { const button = document.createElement('button'); button.textContent = i + 1; button.onclick = () => document.querySelector('#gate').children[i].click(); screenPicker.append(button); }
-  const syncScreens = () => screenPicker.querySelectorAll('button').forEach((b, i) => { const checked = document.querySelector('#gate').children[i]?.classList.contains('sel'); b.classList.toggle('primary', checked); b.setAttribute('aria-pressed', String(checked)); });
-  new MutationObserver(syncScreens).observe(document.querySelector('#gate'), { subtree: true, attributes: true, attributeFilter: ['class'] }); syncScreens();
   const links = document.createElement('div'); links.className = 'navigation-links'; links.setAttribute('aria-label', 'Разделы текущей группы');
   const primary = document.createElement('div'); primary.className = 'navigation-primary';
   tabs.setAttribute('aria-label', 'Основные разделы');
-  primary.append(header.querySelector('h1'), tabs, search);
+  primary.append(header.querySelector('h1'), tabs);
+  const unitContext = document.createElement('div'); unitContext.className = 'navigation-unit';
+  const unitLabel = document.createElement('span');
+  const unitSettings = document.createElement('button'); unitSettings.textContent = 'Подключение'; unitSettings.onclick = () => show('device-connection');
+  unitContext.append(unitLabel, document.querySelector('#unitSel'), unitSettings); primary.append(unitContext);
+  onEngineState(state => { const unit = state.units?.find(unit => unit.id === state.unit); unitLabel.textContent = unit?.name || 'Устройство не добавлено'; });
   const secondary = document.createElement('div'); secondary.className = 'navigation-secondary';
   secondary.setAttribute('role', 'group'); secondary.setAttribute('aria-label', 'Подразделы выбранного раздела');
-  secondary.append(links, select, screenPicker);
-  nav.append(primary, secondary); header.insertBefore(nav, status);
-  const breadcrumb = document.createElement('p'); breadcrumb.className = 'navigation-caption'; secondary.append(breadcrumb);
+  secondary.append(links, select);
+  nav.append(primary, secondary); header.append(nav);
   let requested = /^#[\w-]+$/.test(location.hash) ? location.hash.slice(1) : localStorage.getItem('tg-navigation') || '';
   let sections = [], active = requested, group = groups[0];
   function category(sec) {
@@ -51,7 +51,7 @@
   function show(id, persist = true) {
     id = resolve(id);
     const sec = sections.find(s => s.id === id); if (!sec) return;
-    active = id; group = category(sec); screenPicker.hidden = id === 'plugin-native';
+    active = id; group = category(sec);
     sections.forEach(s => s.classList.toggle('navigation-hidden', s !== sec));
     if (persist) { requested = ''; localStorage.setItem('tg-navigation', id); }
     refresh();
@@ -61,24 +61,27 @@
     for (const name of groups) {
       const button = document.createElement('button'); button.textContent = name;
       button.className = name === group ? 'primary' : ''; button.setAttribute('aria-pressed', String(name === group));
-      button.onclick = () => { search.value = ''; show(sections.find(s => category(s) === name)?.id); };
+      button.onclick = () => { show(name === 'Плагины' ? 'plugins' : sections.find(s => category(s) === name)?.id); };
       tabs.append(button);
     }
     const direct = group === 'Контент' || group === 'Экраны';
-    links.replaceChildren(); links.hidden = !direct; select.hidden = direct && !search.value.trim();
+    links.replaceChildren(); links.hidden = !direct; select.hidden = direct;
     const names = { 'plugin-gallery': 'Библиотека и каталог', 'plugin-native': 'Редактор оформлений', 'clock-faces': 'Циферблаты', 'text-banner': 'Баннер', picture: 'Панорама' };
-    if (direct) for (const section of sections.filter(section => category(section) === group)) {
+    if (direct) for (const section of sections.filter(section => category(section) === group && !section.dataset.compatibility)) {
       const button = document.createElement('button'); button.textContent = names[section.id] || section.querySelector('h2').textContent;
       button.dataset.section = section.id; button.classList.toggle('on', section.id === active); button.setAttribute('aria-current', section.id === active ? 'page' : 'false');
-      button.onclick = () => { search.value = ''; show(section.id); }; links.append(button);
+      button.onclick = () => { show(section.id); }; links.append(button);
     }
-    const query = search.value.trim().toLocaleLowerCase();
-    const matches = sections.filter(s => query ? (s.querySelector('h2')?.textContent + ' ' + category(s)).toLocaleLowerCase().includes(query) : category(s) === group);
-    select.replaceChildren();
-    if (query) { const option = new Option('Результаты поиска — выберите раздел', ''); select.add(option); }
-    for (const sec of matches) select.add(new Option((query ? category(sec) + ' / ' : '') + sec.querySelector('h2').textContent.trim(), sec.id));
-    select.value = matches.some(s => s.id === active) ? active : '';
-    breadcrumb.textContent = query ? `Найдено: ${matches.length}` : `${group} / ${sections.find(s => s.id === active)?.querySelector('h2')?.textContent || ''}`;
+    if (group === 'Контент') {
+      const compatibility = document.createElement('select'); compatibility.className = 'navigation-compatibility'; compatibility.setAttribute('aria-label', 'Совместимость'); compatibility.add(new Option('Совместимость…', ''));
+      for (const section of sections.filter(section => section.dataset.compatibility)) compatibility.add(new Option(section.querySelector('h2').textContent.trim(), section.id));
+      compatibility.value = sections.find(section => section.id === active)?.dataset.compatibility ? active : '';
+      compatibility.onchange = () => { if (compatibility.value) show(compatibility.value); }; links.append(compatibility);
+    }
+    const matches = sections.filter(section => category(section) === group);
+    select.replaceChildren(...matches.map(section => new Option(section.querySelector('h2').textContent.trim(), section.id)));
+    select.value = active;
+    secondary.hidden = matches.length < 2;
   }
   function scan() {
     sections = [...document.querySelectorAll('main section')].filter(s => s.parentElement.matches('main, #pluginPanels'));
@@ -88,9 +91,8 @@
     if (restored) { active = restored.id; requested = ''; }
     show(sections.some(s => s.id === active) ? active : sections.find(s => s.id === 'screens')?.id, false);
   }
-  select.onchange = () => { if (select.value) { const id = select.value; search.value = ''; show(id); } };
-  search.oninput = refresh;
-  window.TGNavigation = { open: id => { search.value = ''; scan(); show(id); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
+  select.onchange = () => { if (select.value) { const id = select.value; show(id); } };
+  window.TGNavigation = { openGroup: name => { const section = name === 'Плагины' ? sections.find(section => section.id === 'plugins') : sections.find(section => category(section) === name); if(section)show(section.id); }, open: id => { scan(); show(id); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
   new MutationObserver(scan).observe(document.querySelector('#pluginPanels'), { childList: true });
   window.addEventListener('hashchange', () => { if (/^#[\w-]+$/.test(location.hash)) { requested = location.hash.slice(1); scan(); } });
   window.addEventListener('tg-language-ready', refresh);

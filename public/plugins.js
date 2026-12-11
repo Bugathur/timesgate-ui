@@ -49,6 +49,7 @@ const TG = (() => {
         }
       },
       async show() {
+        if(![...p.el('.pl-controls').querySelectorAll('.pl-screen:checked')].length)throw Error('Выберите экран для плагина.');
         p.runPreview().catch(() => {});
         try {
           await engineCall('send', { what: id, screens: [...p.el('.pl-controls').querySelectorAll('.pl-screen:checked')].map(e => Number(e.value)) });
@@ -72,7 +73,7 @@ const TG = (() => {
       _state(s) {
         const assigned = s.assignments?.some(v => v === id);
         const stop = q('.pl-stop'); if (stop) stop.hidden = !assigned;
-        if (p._assignmentUnit !== s.unit && s.assignments) { q('.pl-controls')?.querySelectorAll('.pl-screen').forEach(input => { input.checked = assigned ? s.assignments[Number(input.value)] === id : Number(input.value) === ([...selected][0] ?? 0); }); p._assignmentUnit = s.unit; }
+        if (p._assignmentUnit !== s.unit && s.assignments) { q('.pl-controls')?.querySelectorAll('.pl-screen').forEach(input => { input.checked = assigned ? s.assignments[Number(input.value)] === id : Number(input.value) === ([...selected][0] ?? 0); }); p._assignmentUnit = s.unit; q('.pl-screen-picker')?.dispatchEvent(new Event('change')); }
         const renderGap = q('.pl-render-gap'); if (renderGap && document.activeElement !== renderGap) renderGap.value = (s.timings?.[id]?.renderEveryMs || 0) / 1000;
         const gap = q('.pl-send-gap'); if (gap && document.activeElement !== gap) gap.value = (s.timings?.[id]?.sendEveryMs || 10000) / 1000;
         const cb = q('.pl-live'); if (cb) cb.checked = s.assignments?.some((v, i) => v === id && s.automatic?.[i]) || s.feed === id;
@@ -166,7 +167,7 @@ function buildSection(pl, html) {
     const row = document.createElement('div');
     row.className = 'row pl-controls'; row.style.marginTop = '10px';
     row.innerHTML = '<fieldset class="pl-screen-picker"><legend>Экраны для плагина</legend></fieldset>' +
-      '<div class="pl-actions"><button class="pl-assign primary">Назначить и обновлять</button><button class="pl-preview">Предпросмотр</button><button class="pl-stop" hidden>Снять с экранов</button></div>' +
+      '<div class="pl-actions"><button class="pl-assign primary">Назначить и обновлять</button><button class="pl-preview">Предпросмотр</button><button class="pl-stop" hidden>Снять со всех назначенных экранов</button></div>' +
       '<p class="hint pl-info" role="status"></p><div class="pl-preview-canvases" hidden></div>' +
       '<details class="pl-advanced"><summary>Дополнительные настройки</summary><div class="row"><button class="pl-show">Показать один раз</button><label><input type="checkbox" class="pl-live"> <span></span></label></div><div class="row pl-timing"></div></details>';
     for (let i = 0; i < 5; i++) {
@@ -174,6 +175,9 @@ function buildSection(pl, html) {
       label.innerHTML = `<input type="checkbox" class="pl-screen" value="${i}" ${i === ([...selected][0] ?? 0) ? 'checked' : ''}><span>${i + 1}</span>`;
       row.querySelector('.pl-screen-picker').append(label);
     }
+    const updateTarget=()=>{const screens=[...row.querySelectorAll('.pl-screen:checked')].map(e=>Number(e.value)+1);row.querySelector('.pl-assign').textContent=screens.length?'Назначить и обновлять · '+screens.join(', '):'Выберите экран';};
+    row.querySelector('.pl-screen-picker').onchange=updateTarget;updateTarget();
+    window.addEventListener('tg-plugin-target',event=>{row.querySelectorAll('.pl-screen').forEach(input=>input.checked=Number(input.value)===event.detail.screen);updateTarget();});
     const timing = document.createElement('label');
     timing.innerHTML = 'Отправлять не чаще, с <input class="pl-send-gap" type="number" min="1" value="10" style="width:80px">';
     timing.querySelector('input').onchange = e => engineCall('options', { timing: { plugin: pl.id, sendEveryMs: Number(e.target.value) * 1000 } }).catch(error => TG.plugin(pl.id).info(error.message));
@@ -246,10 +250,11 @@ function drawPluginList(d) {
     const small = row.querySelector('small');
     small.textContent = pl.description;
     if (pl.error) { small.textContent = 'Failed to load: ' + pl.error; small.className = 'err'; }
+    if(pl.enabled && (pl.panel||pl.feed)){const open=document.createElement('button');open.textContent='Открыть';open.onclick=()=>window.TGNavigation.open('plugin-'+pl.id);row.append(open);}
     const cb = row.querySelector('input');
     cb.checked = pl.enabled;
     cb.onchange = async () => {
-      try { await pluginCall('enable', { id: pl.id, on: cb.checked }); location.reload(); }
+      try { await window.TGNativeEditor?.preserveDraft(); await pluginCall('enable', { id: pl.id, on: cb.checked }); location.reload(); }
       catch (e) { log('Plugins: ' + e.message, 'e'); cb.checked = !cb.checked; }
     };
     // Move it up or down: the order of the cards on the page, and of "next / previous feature".
@@ -270,7 +275,7 @@ function drawPluginList(d) {
     }
     row.querySelector('.danger').onclick = async () => {
       if (!confirm(`Remove the ${pl.name} plugin? Its files are deleted (its saved settings are kept).`)) return;
-      try { await pluginCall('remove', { id: pl.id }); location.reload(); }
+      try { await window.TGNativeEditor?.preserveDraft(); await pluginCall('remove', { id: pl.id }); location.reload(); }
       catch (e) { log('Plugins: ' + e.message, 'e'); $('plInfo').textContent = e.message; }
     };
     box.append(row);
@@ -285,7 +290,7 @@ $('plInstall').onclick = async () => {
     const pl = file ? await pluginCall('install', null, file) : await pluginCall('install', { url });
     log(`Plugin ${pl.name} ${pl.version} installed.`, 'o');
     location.hash = 'plugin-' + pl.id;
-    location.reload();
+    await window.TGNativeEditor?.preserveDraft(); location.reload();
   } catch (e) {
     $('plInfo').textContent = e.message; log('Plugins: ' + e.message, 'e');
   } finally { $('plInstall').disabled = false; }

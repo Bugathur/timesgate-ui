@@ -114,6 +114,7 @@ async function sendBanner() {
   } finally { $('bnSend').disabled = false; }
 }
 
+$('bnSend').textContent = 'Показать на всех пяти экранах';
 $('bnPreview').onclick = previewBanner;
 $('bnSend').onclick = sendBanner;
 for (const id of ['bnMode', 'bnColor', 'bnRainbow', 'bnBg', 'bnPixel', 'bnSpeed']) $(id).addEventListener('change', previewBanner);

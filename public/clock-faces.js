@@ -23,8 +23,8 @@
     const preview = node('button', 'Загружаю превью…', 'clock-face-preview'); preview.disabled = true; preview.setAttribute('aria-label', 'Увеличить превью циферблата ' + item.name);
     const title = node('strong', item.name, 'clock-face-title'); title.translate = false; title.title = item.name;
     const meta = node('p', `ID ${item.id} · ${whole ? 'На пять экранов' : 'На один экран'}`, 'clock-face-meta');
-    const install = node('button', whole ? 'Установить на все экраны' : 'Установить на выбранные', 'primary clock-face-install');
-    install.onclick = async () => { install.disabled = true; try { $('clockId').value = item.id; await applyFace(item.id); message('Команда установки отправлена: ' + item.name); } catch (error) { message(window.TGI18n.t(error.message), true); } finally { install.disabled = false; } };
+    const install = node('button', whole ? 'Показать на всех пяти…' : 'Показать на экране…', 'primary clock-face-install');
+    install.onclick = async () => { install.disabled = true; try { $('clockId').value = item.id; const reply = await applyFace(item.id); if(!reply)return; message('Команда установки отправлена: ' + item.name); } catch (error) { message(window.TGI18n.t(error.message), true); } finally { install.disabled = false; } };
     const more = document.createElement('details'); more.className = 'clock-face-more'; more.append(node('summary', 'Графика и описание'));
     const importButton = node('button', 'В библиотеку'); importButton.disabled = true; more.append(importButton);
     const documentButton = node('button', 'Скачать описание Divoom'); more.append(documentButton);

@@ -81,7 +81,7 @@ module.exports = tg => {
     routes: {
       'GET /resources': ctx => {
         admin(ctx); const root = uploads;
-        return [...fs.readdirSync(root).filter(name => name.endsWith('.gif')).map(name => ({ name, url: (process.env.TG_RESOURCE_BASE_URL || '') + '/uploads/' + encodeURIComponent(name) })), ...require('../../media-library').list().filter(asset => asset.status === 'decoded').map(asset => ({ name: asset.name, url: require('../../media-library').deviceUrl(asset.gifUrl), assetId: asset.id }))];
+        return [...fs.readdirSync(root).filter(name => name.endsWith('.gif')).map(name => ({ name, url: (require('../../resource-settings').get() || '') + '/uploads/' + encodeURIComponent(name) })), ...require('../../media-library').list().filter(asset => asset.status === 'decoded').map(asset => ({ name: asset.name, url: require('../../media-library').deviceUrl(asset.gifUrl), assetId: asset.id }))];
       },
       'GET /fonts': async ctx => {
         const unit = tg.units().find(u => u.id === ctx.unit) || tg.units()[0];
@@ -93,7 +93,7 @@ module.exports = tg => {
         if (!response.ok) throw new Error('Font catalog HTTP ' + response.status);
         return response.json();
       },
-      'GET /config': ctx => { admin(ctx); return { ...tg.settings, resourceBase: process.env.TG_RESOURCE_BASE_URL || '' }; },
+      'GET /config': ctx => { admin(ctx); const {drafts,...settings}=tg.settings;return { ...settings, resourceBase: require('../../resource-settings').get() || '' }; },
       'POST /source': ctx => { admin(ctx); const id = validId(ctx.body.id); tg.settings.sources[id] = ctx.body.source; if (typeof ctx.body.name === 'string') tg.settings.sourceNames[id] = ctx.body.name.slice(0, 64); cache.delete(id); nextPoll.delete(id); tg.save(); return { ok: true }; },
       'POST /test': async ctx => {
         admin(ctx); if (!ctx.body.source) return sample(validId(ctx.body.id), true);
@@ -107,7 +107,7 @@ module.exports = tg => {
           try {
             const url = new URL(item.TextString);
             if (url.protocol !== 'http:' || url.username || url.password) throw new Error('HTTP URL required');
-            const base = process.env.TG_RESOURCE_BASE_URL && new URL(process.env.TG_RESOURCE_BASE_URL);
+            const base = require('../../resource-settings').get() && new URL(require('../../resource-settings').get());
             if (base && url.host === base.host && url.pathname === '/api/native/value') values[item.TextId] = (await sample(validId(url.searchParams.get('id')))).DispData;
             else {
               const id = '__preview_' + crypto.createHash('sha256').update(url.toString()).digest('hex').slice(0, 32);
@@ -119,6 +119,8 @@ module.exports = tg => {
         return values;
       },
       'POST /validate': ctx => { admin(ctx); try { return validate(ctx.body); } catch (error) { throw Object.assign(error, { status: 400 }); } },
+      'GET /draft': ctx => { admin(ctx); return {draft:tg.settings.drafts?.[validId(ctx.query.get('key'))] || null}; },
+      'POST /draft': ctx => { admin(ctx); const key=validId(ctx.body.key);tg.settings.drafts ||= {};if(ctx.body.draft){validate(ctx.body.draft.document);tg.settings.drafts[key]=ctx.body.draft;}else delete tg.settings.drafts[key];tg.save();return {ok:true}; },
       'POST /save': ctx => { admin(ctx); const id = validId(ctx.body.id); tg.settings.compositions[id] = validate(ctx.body.document); if (typeof ctx.body.name === 'string') tg.settings.names[id] = ctx.body.name.slice(0, 64); tg.save(); return { ok: true }; },
       'POST /delete': ctx => { admin(ctx); delete tg.settings.compositions[validId(ctx.body.id)]; delete tg.settings.names[ctx.body.id]; tg.save(); return { ok: true }; },
       'POST /bundle': ctx => {
@@ -126,7 +128,7 @@ module.exports = tg => {
         const resources = {};
         if (doc.BackgroudGif) {
           const url = new URL(doc.BackgroudGif);
-          if (process.env.TG_RESOURCE_BASE_URL && url.origin === new URL(process.env.TG_RESOURCE_BASE_URL).origin && url.pathname.startsWith('/uploads/')) {
+          if (require('../../resource-settings').get() && url.origin === new URL(require('../../resource-settings').get()).origin && url.pathname.startsWith('/uploads/')) {
             const root = path.resolve(uploads);
             const file = path.resolve(root, '.' + decodeURIComponent(url.pathname.slice('/uploads'.length)));
             if (!file.startsWith(root + path.sep)) throw new Error('Invalid local background path');
@@ -143,8 +145,8 @@ module.exports = tg => {
           if (bytes.length > 10 * 1024 * 1024 || bytes.subarray(0, 3).toString() !== 'GIF') throw new Error('Invalid bundled GIF');
           const name = crypto.randomBytes(8).toString('hex') + '.gif';
           fs.writeFileSync(path.join(uploads, name), bytes);
-          if (!process.env.TG_RESOURCE_BASE_URL) throw new Error('Configure TG_RESOURCE_BASE_URL first');
-          doc.BackgroudGif = process.env.TG_RESOURCE_BASE_URL + '/uploads/' + name;
+          if (!require('../../resource-settings').get()) throw new Error('Configure TG_RESOURCE_BASE_URL first');
+          doc.BackgroudGif = require('../../resource-settings').get() + '/uploads/' + name;
         }
         return doc;
       },
@@ -152,7 +154,7 @@ module.exports = tg => {
         admin(ctx);
         const doc = structuredClone(validate(ctx.body.document || tg.settings.compositions[ctx.body.id]));
         if (doc.NewFlag === 1 && !doc.BackgroudGif) {
-          const base = process.env.TG_RESOURCE_BASE_URL;
+          const base = require('../../resource-settings').get();
           if (!base) throw new Error('Configure TG_RESOURCE_BASE_URL for the native background');
           const file = path.join(uploads, 'native-blank.gif');
           if (!fs.existsSync(file)) {
@@ -168,7 +170,7 @@ module.exports = tg => {
         const key = unit.id + ':' + doc.LcdIndex;
         if (!doc.ItemList.length) {
           const result = await unit.send({ Command: 'Device/PlayGif', LcdArray: [0,1,2,3,4].map(screen => screen === doc.LcdIndex ? 1 : 0), FileName: [doc.BackgroudGif] }, true);
-          if (!result.cancelled) unit.rememberContent([doc.LcdIndex], { type: 'gif', name: ctx.body.id || 'Оформление', document: doc });
+          if (!result.cancelled) unit.rememberContent([doc.LcdIndex], { type: 'gif', name: ctx.body.name || ctx.body.id || 'Оформление', compositionId: ctx.body.id, document: doc });
           applied.delete(key); return result;
         }
 
@@ -186,7 +188,7 @@ module.exports = tg => {
         }
         const result = await unit.send(command, true);
         if (result.cancelled) { applied.delete(key); return result; }
-        unit.rememberContent([doc.LcdIndex], { type: 'native', name: ctx.body.id || 'Native composition', document: doc });
+        unit.rememberContent([doc.LcdIndex], { type: 'native', name: ctx.body.name || ctx.body.id || 'Native composition', compositionId: ctx.body.id, document: doc });
         if (doc.NewFlag === 1) applied.set(key, { document: doc, generation: unit.rt.generation }); else applied.delete(key);
         return result;
       },

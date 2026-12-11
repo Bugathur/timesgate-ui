@@ -8,6 +8,18 @@ module.exports = tg => {
     if (!Array.isArray(screens) || !screens.length || screens.some(i => !Number.isInteger(i) || i < 0 || i > 4)) throw new Error('Choose screens 1–5');
     return screens;
   };
+  function usages(id) {
+    media.get(id);
+    const fs=require('node:fs');
+    const file=require('../../plugin-host').settingsFile('native');
+    let settings={};try{settings=JSON.parse(fs.readFileSync(file,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
+    const matches=url=>{try{return new URL(url,'http://local').pathname.startsWith('/uploads/library/'+id+'/');}catch{return false;}};
+    const uses=[];
+    for(const [key,doc]of Object.entries(settings.compositions||{}))if(matches(doc.BackgroudGif))uses.push('оформление «'+(settings.names?.[key]||key)+'»');
+    for(const draft of Object.values(settings.drafts||{}))if(matches(draft.document?.BackgroudGif))uses.push('черновик «'+(draft.name||'Без названия')+'»');
+    for(const item of engine.units())engine.unit(item.id).screenContent?.forEach((content,screen)=>{if(content.assetId===id||matches(content.document?.BackgroudGif))uses.push(item.name+', экран '+(screen+1));});
+    return uses;
+  }
   return { routes: {
     'GET /categories': () => media.bridge({ op: 'categories' }),
     'GET /account': () => media.accountState(),
@@ -19,7 +31,8 @@ module.exports = tg => {
     'POST /upload': ctx => { admin(ctx); return media.upload(ctx.raw, ctx.query.get('name') || 'Uploaded resource'); },
     'GET /library': () => media.list(),
     'POST /rename': ctx => { admin(ctx); return media.rename(ctx.body.id, ctx.body.name); },
-    'POST /delete': ctx => { admin(ctx); media.remove(ctx.body.id); return { ok: true }; },
+    'GET /usage': ctx => {admin(ctx);return {uses:usages(ctx.query.get('id'))};},
+    'POST /delete': ctx => { admin(ctx); const uses=usages(ctx.body.id);if(uses.length)throw Object.assign(new Error('Файл используется: '+uses.join(', ')+'. Сначала замените его в оформлении или на экране.'),{status:409});media.remove(ctx.body.id); return { ok: true }; },
     'POST /show': async ctx => {
       admin(ctx); const asset = media.get(ctx.body.id);
       if (asset.status !== 'decoded') throw new Error('Resource was retained but cannot be decoded: ' + asset.error);
@@ -28,6 +41,7 @@ module.exports = tg => {
       if (unit.hardware !== 402) throw new Error('Native GIF playback currently targets Hardware 402');
       const screens = selections(ctx);
       const result = await unit.send({ Command: 'Device/PlayGif', LcdArray: [0,1,2,3,4].map(i => screens.includes(i) ? 1 : 0), FileName: [media.deviceUrl(asset.gifUrl)] }, true);
+      if (result.cancelled) return result;
       unit.rememberContent(screens, { type: asset.frames > 1 ? 'gif' : 'image', assetId: asset.id, name: asset.name });
       return result;
     },

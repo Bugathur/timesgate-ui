@@ -452,4 +452,4 @@ function init(eng, d) {
   }
 }
 
-module.exports = { init, route, publicFile, manage, hasFeed, render, live, states, actions, runAction, pageCommand, feedIds };
+module.exports = { settingsFile: id => path.join(DATA_DIR, id + '.json'), init, route, publicFile, manage, hasFeed, render, live, states, actions, runAction, pageCommand, feedIds };

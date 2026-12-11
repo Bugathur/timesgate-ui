@@ -1,13 +1,15 @@
 (() => {
   const p = TG.plugin('native'), el = id => p.el('#native-' + id);
   let config = { sources: {}, compositions: {}, names: {}, sourceNames: {} }, fonts = [], selected = 0, savedId = '', sourceId = '', dirty = false, values = {}, previewTimer, previewSerial = 0, previewKey = '', resourceList = [], sourceTarget = null;
+  const draftKey=sessionStorage.getItem('tg-editor-key')||(crypto.randomUUID?.()||'editor-'+[...crypto.getRandomValues(new Uint8Array(16))].map(n=>n.toString(16).padStart(2,'0')).join(''));sessionStorage.setItem('tg-editor-key',draftKey);
+  let reloadDraftSaved=false;
   const externalSources = new Set();
   const types = ['Секунды', 'Минуты', 'Часы', 'До / после полудня', 'Время ЧЧ:ММ', 'Время ЧЧ:ММ:СС', 'Год', 'День', 'Месяц', 'Месяц и год', 'Месяц и день', 'Дата', 'День недели (2 буквы)', 'День недели (3 буквы)', 'День недели', 'Название месяца', 'Температура', 'Максимальная температура', 'Минимальная температура', 'Погода', 'Уровень шума', 'Текст', 'Метрика из HTTP'];
   const initial = () => ({ Command: 'Draw/SendHttpItemList', LcdIndex: 0, NewFlag: 1, BackgroudGif: '', ItemList: [{ TextId: 0, type: 22, x: 0, y: 48, font: 4, TextWidth: 128, Textheight: 20, dir: 0, speed: 100, align: 3, color: '#ffffff', TextString: 'Ваш текст' }] });
   const documentValue = () => JSON.parse(el('json').value);
   const userOption = (label, value) => { const option = new Option(label, value); option.translate = false; return option; };
   const text = (tag, content, cls) => { const node = document.createElement(tag); node.textContent = content; if (cls) node.className = cls; return node; };
-  const notice = (message, error = false) => { el('result').hidden = !message; el('result').textContent = message; el('result').dataset.error = error; };
+  const notice = (message, error = false) => { el('result').hidden = !message; el('result').textContent = message; el('result').dataset.error = error; if(error && /не включён|Включите плагин/.test(message)){const button=text('button','Открыть управление плагинами');button.onclick=()=>TGNavigation.open('plugins');el('result').append(document.createTextNode(' '),button);}if(error && /Отправка отменена/.test(message)){const button=text('button','Управление отправкой');button.onclick=()=>TGNavigation.open('device-output');el('result').append(document.createTextNode(' '),button);}if(error && /адрес сервера|адрес ресурсов/i.test(message)){const button=text('button','Настроить адрес ресурсов');button.onclick=()=>TGNavigation.open('resource-settings');el('result').append(document.createTextNode(' '),button);} };
   const run = (fn, success) => async event => {
     const button = event?.currentTarget?.tagName === 'BUTTON' ? event.currentTarget : null;
     if (button) button.disabled = true;
@@ -15,7 +17,7 @@
     catch (error) { notice(window.TGI18n?.t(error.message) || error.message, true); }
     finally { if (button) button.disabled = false; }
   };
-  function write(doc, changed = true) { el('json').value = JSON.stringify(doc, null, 2); if (changed) { notice(''); dirty = true; el('save-state').textContent = 'Есть несохранённые изменения'; } draw(); scheduleValues(); }
+  function write(doc, changed = true) { el('json').value = JSON.stringify(doc, null, 2); if (changed) { reloadDraftSaved=false; notice(''); dirty = true; el('save-state').textContent = 'Есть несохранённые изменения'; } draw(); scheduleValues(); }
   async function refresh() {
     config = await p.api('/config'); config.names ||= {}; config.sourceNames ||= {};
     el('saved').replaceChildren(new Option('Выберите оформление…', ''), ...Object.keys(config.compositions).map(id => userOption(config.names[id] || id, id)));
@@ -26,25 +28,29 @@
   function markSaved() { dirty = false; el('save-state').textContent = 'Сохранено'; }
   const generatedId = prefix => prefix + '-' + (crypto.randomUUID?.() || Date.now().toString(36));
   const mayDiscard = () => !dirty || confirm('Изменения не сохранены. Открыть другое оформление?');
-  el('id').oninput = () => { dirty = true; el('save-state').textContent = 'Есть несохранённые изменения'; };
+  el('id').oninput = () => { reloadDraftSaved=false; dirty = true; el('save-state').textContent = 'Есть несохранённые изменения'; };
   el('saved').onchange = run(() => {
     const id = el('saved').value; if (!id) return;
     if (!mayDiscard()) { el('saved').value = savedId; return; }
     savedId = id; el('id').value = config.names[id] || id; selected = 0; write(config.compositions[id], false); sync(); markSaved(); notice('');
   });
-  el('save').onclick = run(async () => {
+  async function saveCurrent() {
     const name = el('id').value.trim(); if (!name) throw Error('Введите название оформления.');
     const id = savedId || generatedId('panel');
     await p.api('/save', { id, name, document: documentValue() }); savedId = id; await refresh(); markSaved();
-  }, 'Оформление сохранено.');
+  }
+  el('save').onclick = run(saveCurrent, 'Оформление сохранено.');
   el('copy').onclick = run(async () => { const name = el('id').value.trim() + ' — копия', id = generatedId('panel'); await p.api('/save', { id, name, document: documentValue() }); savedId = id; el('id').value = name; await refresh(); markSaved(); }, 'Копия сохранена.');
   el('delete').onclick = run(async () => {
     if (!savedId) throw Error('Это оформление ещё не сохранено.');
     if (!confirm('Удалить сохранённое оформление «' + el('id').value + '»?')) return;
     await p.api('/delete', { id: savedId }); savedId = ''; await refresh(); el('save-state').textContent = 'Сохранённая копия удалена';
   });
-  el('new').onclick = () => { if (!mayDiscard()) return; savedId = ''; el('saved').value = ''; el('id').value = 'Новое оформление'; selected = 0; write(initial()); sync(); notice(''); };
-  el('apply').onclick = run(() => p.api('/apply', { id: el('id').value, document: documentValue() }), result => result?.unchanged ? 'Это оформление уже показано на экране.' : result?.cancelled ? 'Отправка отменена. Проверьте состояние устройства в верхней панели.' : 'Оформление отправлено на экран ' + (Number(el('screen').value) + 1) + '.');
+  function create({ screen = window.TGScreenActions?.focused || 0, background = '' } = {}) {
+    if (!mayDiscard()) return false; savedId = ''; el('saved').value = ''; el('id').value = 'Новое оформление'; selected = 0; const doc = initial(); doc.LcdIndex = screen; doc.BackgroudGif = background; write(doc); sync(); tab('design'); notice(''); return true;
+  }
+  el('new').onclick = () => create();
+  el('apply').onclick = run(async () => { await saveCurrent(); const result=await p.api('/apply', { id: savedId, name: el('id').value.trim(), document: documentValue() });if(result.cancelled)throw Error('Отправка отменена. Проверьте управление отправкой устройства.');return result; }, result => result?.unchanged ? 'Это оформление уже показано на экране.' : result?.cancelled ? 'Отправка отменена. Откройте «Устройство → Отправка на устройство».' : 'Оформление отправлено на экран ' + (Number(el('screen').value) + 1) + '.');
   function download(data, extension) { const url = URL.createObjectURL(new Blob([data], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = (el('id').value || 'оформление') + extension; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
   el('export').onclick = run(() => download(el('json').value, '.json'));
   el('bundle').onclick = run(async () => download(JSON.stringify(await p.api('/bundle', { document: documentValue() }), null, 2), '.bundle.json'));
@@ -63,7 +69,7 @@
   }
   for (const id of ['design', 'data']) { el(id + '-tab').onclick = () => tab(id); el(id + '-tab').onkeydown = event => { if (['ArrowLeft', 'ArrowRight'].includes(event.key)) { const next = id === 'design' ? 'data' : 'design'; tab(next); el(next + '-tab').focus(); } }; }
   let sourceDirty = false;
-  el('data').addEventListener('input', () => { sourceDirty = true; });
+  el('data').addEventListener('input', () => { reloadDraftSaved=false; sourceDirty = true; });
   function resetSource() { sourceId = ''; el('sources').value = ''; el('source-id').value = 'Новая метрика'; el('source').value = JSON.stringify({ url: '', method: 'GET', path: '', interval: 10000, format: '{value}' }); readSource(); el('source-result').hidden = true; sourceDirty = false; }
   el('sources').onchange = () => { const id = el('sources').value; if (sourceDirty && !confirm('Параметры источника не сохранены. Продолжить?')) { el('sources').value = sourceId; return; } if (!id) { resetSource(); return; } sourceTarget = null; sourceId = id; el('source-id').value = config.sourceNames[id] || id; el('source').value = JSON.stringify(config.sources[id]); readSource(); sourceDirty = false; el('source-result').hidden = true; };
   el('source-new').onclick = () => { if (!sourceDirty || confirm('Параметры источника не сохранены. Создать новый?')) { sourceTarget = null; resetSource(); } };
@@ -190,7 +196,7 @@
   el('sync').onclick = run(() => { sync(); dirty=true; el('save-state').textContent='Есть несохранённые изменения'; });
   el('screen').onchange = () => { const doc=documentValue(); doc.LcdIndex=Number(el('screen').value); write(doc); };
   el('background').oninput = () => { const doc=documentValue(); doc.BackgroudGif=el('background').value.trim(); write(doc); el('resources').value=doc.BackgroudGif; };
-  el('library').onclick = () => window.TGMediaLibrary?.open();
+  el('library').onclick = () => {if(!window.TGMediaLibrary){notice('Плагин библиотеки не включён. Включите его в управлении плагинами.',true);return;}window.TGMediaLibrary.pickBackground();};
   el('background-clear').onclick = () => { el('background').value = ''; el('background').oninput(); };
   el('resources').onchange = () => { el('background').value=el('resources').value; el('background').oninput(); };
   async function resources() { const list=await p.api('/resources'); resourceList=list; const current=documentValue().BackgroudGif||''; el('resources').replaceChildren(new Option('Без фона',''),...list.map(resource=>userOption(resource.name,resource.url))); el('resources').value=current; draw(); }
@@ -209,10 +215,11 @@
   el('canvas').onpointermove=event=>{if(drag){const pos=point(event);move(pos.x-drag.x,pos.y-drag.y);}};
   el('canvas').onpointerup=el('canvas').onpointercancel=()=>{drag=null;};
   el('canvas').onkeydown=event=>{const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key],item=documentValue().ItemList[selected];if(delta&&item){event.preventDefault();const step=event.shiftKey?8:1;move(item.x+delta[0]*step,item.y+delta[1]*step);}};
-  window.addEventListener('beforeunload',event=>{if(dirty||sourceDirty){event.preventDefault();event.returnValue='';}});
+  window.addEventListener('tg-resource-settings-changed',()=>Promise.all([refresh(),resources()]).catch(error=>notice(error.message,true)));
+  window.addEventListener('beforeunload',event=>{if((dirty||sourceDirty)&&!reloadDraftSaved){event.preventDefault();event.returnValue='';}});
   window.addEventListener('tg-media-changed',event=>{ if(event.detail?.origin !== 'native') resources().catch(error=>notice(error.message,true)); });
-  window.TGNativeEditor={setBackground:async url=>{const doc=documentValue();doc.BackgroudGif=url;write(doc);await resources();sync();tab('design');}};
+  window.TGNativeEditor={preserveDraft:async()=>{const fields=Object.fromEntries([...el('data').querySelectorAll('input[id],select[id],textarea[id]')].map(input=>[input.id,input.value]));await p.api('/draft',{key:draftKey,draft:dirty||sourceDirty?{document:documentValue(),savedId,name:el('id').value,selected,sourceId,sourceDirty,sourceTarget,fields}:null});reloadDraftSaved=true;},get background(){return documentValue().BackgroudGif;},create,openDocument:async(content,screen)=>{if(!mayDiscard())return false;await refresh();const doc=structuredClone(content.document);doc.LcdIndex=screen;savedId=content.compositionId&&config.compositions[content.compositionId]?content.compositionId:'';el('saved').value=savedId;el('id').value=content.name||config.names[savedId]||'Оформление экрана '+(screen+1);selected=0;write(doc,false);sync();dirty=false;el('save-state').textContent='Версия, отправленная на экран';tab('design');notice('Изменения попадут на часы после «Сохранить и показать».');return true;},setBackground:async url=>{const doc=documentValue();doc.BackgroudGif=url;write(doc);await resources();sync();tab('design');}};
   write(initial(),false);sync();readSource();
-  Promise.all([refresh(),resources()]).then(properties).catch(error=>notice(error.message,true));
+  Promise.all([refresh(),resources()]).then(async()=>{const {draft}=await p.api('/draft?key='+encodeURIComponent(draftKey));if(draft){savedId=draft.savedId||'';el('id').value=draft.name;selected=draft.selected||0;sourceId=draft.sourceId||'';sourceTarget=draft.sourceTarget;write(draft.document);sync();el('saved').value=savedId;for(const [id,value]of Object.entries(draft.fields||{})){const input=document.getElementById(id);if(input)input.value=value;}pairs('headers','header-fields');pairs('query','query-fields');sourceDirty=!!draft.sourceDirty;notice('Черновик восстановлен после изменения плагинов.');await p.api('/draft',{key:draftKey,draft:null});}properties();}).catch(error=>notice(error.message,true));
   p.api('/fonts').then(data=>{fonts=data.FontList||[];properties();draw();}).catch(error=>{el('save-state').title='Каталог шрифтов: '+error.message;});
 })();

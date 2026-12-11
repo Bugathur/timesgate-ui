@@ -121,6 +121,15 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/plugins' || url.pathname.startsWith('/api/plugins/')) return await plugins.manage(req, res, url);
     if (await plugins.route(req, res, url)) return;
 
+    if (url.pathname === '/api/resource-settings') {
+      if (!isLoopback(req)) return sendJson(res, 403, {error:'Local network access required'});
+      const settings = require('./resource-settings');
+      if (req.method === 'GET') return sendJson(res,200,{base:settings.get()});
+      if (req.method !== 'POST') return sendJson(res,405,{error:'Method not allowed'});
+      const body=JSON.parse((await readBody(req)).toString()||'{}');
+      try { return sendJson(res,200,{base:settings.set(body.base)}); } catch(error) { return sendJson(res,400,{error:error.message}); }
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/system') return sendJson(res, 200, systemStats());
 
     // Marks and a comment on one play in the listening log: { id, tags: ['Skips', …], note }.

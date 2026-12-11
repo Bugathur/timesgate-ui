@@ -152,11 +152,10 @@
 <script src="/i18n.js"></script>
 </head>
 <body>
-<div id="assignment-status" style="padding:8px"></div>
-<div style="padding:8px"><button onclick="engineCall('options',{pauseTransport:true})">Pause device output</button> <button onclick="engineCall('options',{resumeTransport:true})">Resume device output</button></div>
+<div id="transport-controls" class="row"><p id="transport-state" role="status"></p><button onclick="engineCall('options',{pauseTransport:true})">Pause device output</button> <button onclick="engineCall('options',{resumeTransport:true})">Resume device output</button></div>
 
 <header>
-  <h1 translate="no"><a href="https://github.com/imapping/timesgate-controller" target="_blank" rel="noopener" title="TimesGate controller on GitHub">Times<span>Gate</span> Управление</a></h1>
+  <h1 translate="no"><a href="#screens" title="К экранам">Times<span>Gate</span> Управление</a></h1>
   <div class="row" style="margin:0">
     <select id="unitSel" hidden aria-label="Which Times Gate" title="Which Times Gate this page controls" style="font-weight:600"></select>
     <input type="text" id="ip" placeholder="Device IP" size="13" aria-label="Device IP">
@@ -235,7 +234,7 @@
   </section>
 
   <section id="display" data-navigation-group="Устройство">
-    <h2>Display</h2>
+    <h2>Display</h2><p class="hint">Яркость и включение дисплеев применяются ко всему устройству — ко всем пяти экранам.</p>
     <div class="row">
       <div class="seg"><button id="scrOn">Screen on</button><button id="scrOff">Screen off</button></div>
     </div>
@@ -252,6 +251,8 @@
       <button id="indepMode">Use independent screens</button>
     </div>
   </section>
+
+  <section id="resource-settings" data-navigation-group="Устройство"><h2>Адрес ресурсов для часов</h2><p class="hint">С этого адреса часы загружают фоны, анимации и значения метрик. Используйте LAN IP сервера: часы могут не распознавать домен divoom.giga.</p><form id="resource-settings-form" class="row"><label for="resource-base">Адрес сервера</label><input id="resource-base" type="url" placeholder="http://192.168.1.75:47802" required><button type="submit">Сохранить адрес</button></form><p id="resource-settings-result" class="hint" role="status"></p></section>
 
   <section id="clock-faces" data-navigation-group="Контент">
     <h2>Clock faces</h2>
@@ -301,7 +302,7 @@
     <p class="hint">Animated GIFs play too (up to 40 frames), including stretched across all 5 screens. Pictures overlay whatever face is showing; pick a face again to go back.</p>
   </section>
 
-  <section id="animated-gif" data-navigation-group="Настройки">
+  <section id="animated-gif" data-navigation-group="Контент" data-compatibility="true">
     <h2>Animated GIF</h2>
     <div class="row"><input type="file" id="gifFile" accept="image/gif" class="grow"></div>
     <div class="row"><input type="url" id="gifUrl" class="grow" placeholder="…or a GIF URL the device can reach"></div>
@@ -309,7 +310,7 @@
     <p class="hint">Uploaded GIFs are hosted by this computer so the device can download them. Use 128×128 (or 64/32/16).</p>
   </section>
 
-  <section id="legacy-text" data-navigation-group="Настройки">
+  <section id="legacy-text" data-navigation-group="Контент" data-compatibility="true">
     <h2>Text</h2>
     <div class="row"><input type="text" id="text" class="grow" value="Привет!" maxlength="500"></div>
     <div class="row">
@@ -419,7 +420,7 @@
     <p class="hint">Press a button (or move the joystick) on your button box — USB or Wi-Fi — it appears here and lights up when pressed. Choose what a press does, and optionally something different when it's held for a second. Works with this page closed.</p>
   </section>
 
-  <section class="wide" id="plugins" data-navigation-group="Настройки">
+  <section class="wide" id="plugins" data-navigation-group="Плагины">
     <h2>Plugins</h2>
     <p class="hint" style="margin-top:0">▲ and ▼ change the order of the cards on this page (and of the "next / previous feature" buttons).</p>
     <div id="plList" class="list" style="max-height:none"></div>
@@ -492,16 +493,6 @@ function setStatus(state, text) {
 const engineListeners = [];
 const onEngineState = fn => engineListeners.push(fn);
 function applyEngineState(s) {
-  const status = document.getElementById('assignment-status');
-  if (status) {
-    status.replaceChildren(...(s.screenContent || []).map((content, i) => {
-      const item = document.createElement('span');
-      const names = { unchanged: 'Без назначения', native: 'Оформление', gif: 'Анимация', clock: 'Циферблат', image: 'Изображение', plugin: 'Плагин' };
-      const pluginName = content.plugin && document.querySelector('#plugin-' + CSS.escape(content.plugin) + ' h2')?.textContent;
-      item.textContent = `${i + 1} · ${pluginName || content.name || names[content.type] || 'Без назначения'}${s.automatic?.[i] ? ' ↻' : ''}`; return item;
-    }));
-    if (s.transport?.paused) { const paused = document.createElement('span'); paused.className = 'paused'; paused.textContent = 'Отправка приостановлена'; status.append(paused); }
-  }
   const pause = document.querySelector('button[onclick*=pauseTransport]'), resume = document.querySelector('button[onclick*=resumeTransport]');
   if (pause) pause.hidden = !!s.transport?.paused; if (resume) resume.hidden = !s.transport?.paused;
   engineListeners.forEach(fn => { try { fn(s); } catch {} });
@@ -565,7 +556,7 @@ for (let i = 0; i < 5; i++) {
   $('gate').append(b);
 }
 function drawSel() {
-  [...$('gate').children].forEach((b, i) => b.classList.toggle('sel', selected.has(i)));
+  [...$('gate').children].forEach((b, i) => {b.classList.toggle('sel', selected.has(i));b.setAttribute('aria-pressed',String(selected.has(i)));});
   store.set('sel', JSON.stringify([...selected]));
 }
 $('selAll').onclick = () => { selected = new Set([0, 1, 2, 3, 4]); drawSel(); };
@@ -736,28 +727,30 @@ function checkFaceReply(reply) {
   return reply;
 }
 async function applyFace(id) {
-  if ($('faceSource').value === 'whole') {
+  const whole = $('faceSource').value === 'whole';
+  const screens = await TGScreenActions.choose({ title: 'Показать циферблат № ' + id, all: whole });
+  if (!screens) return null;
+  if (whole) {
     const reply = checkFaceReply(await cmd({ Command: 'Channel/Set5LcdWholeClockId', ClockId: id }));
     lastContent = { type: 'face', id }; return reply;
   }
-  if (!sel().length) throw new Error('Выберите хотя бы один экран в верхней панели.');
   if (presetId() === undefined) throw new Error('Не загружены наборы экранов. Найдите устройство в разделе подключения.');
-  return perScreen(i => ({ Command: 'Channel/SetClockSelectId', ClockId: id, LcdIndex: i }), checkFaceReply);
+  return perScreen(i => ({ Command: 'Channel/SetClockSelectId', ClockId: id, LcdIndex: i }), checkFaceReply, screens);
 }
 $('applyClock').onclick = () => {
   const id = Number($('clockId').value);
   if (!$('clockId').value) return log('Enter a clock ID.', 'e');
-  applyFace(id);
+  applyFace(id).catch(error => log(error.message, 'e'));
 };
 
 // Per-screen channel commands: switch to the preset, then one command per selected screen.
-async function perScreen(build, check = reply => reply) {
-  if (!needSel()) return;
+async function perScreen(build, check = reply => reply, screens) {
+  screens ||= await TGScreenActions.choose(); if (!screens) return null;
   const p = presetId();
   if (p === undefined) return log('Use "Find on network" so the independent presets can load.', 'e');
   if (hardware !== 402) check(await cmd({ Command: 'Channel/Set5LcdChannelType', ChannelType: 1, LcdIndependence: p }, true));
   const replies = [];
-  for (const i of sel()) replies.push(check(await cmd({ ...build(i), LcdIndependence: p })));
+  for (const i of screens) replies.push(check(await cmd({ ...build(i), LcdIndependence: p })));
   return replies;
 }
 $('applyEq').onclick = () => perScreen(i => ({ Command: 'Channel/SetEqPosition', EqPosition: Number($('eqPos').value), LcdIndex: i }));
@@ -1193,6 +1186,7 @@ window.addEventListener('load', async () => {
 });
 </script>
 <script>const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };</script>
+<script src="screen-actions.js"></script>
 <script src="anim.js"></script>
 <script src="effects.js"></script>
 <script src="banner.js"></script>

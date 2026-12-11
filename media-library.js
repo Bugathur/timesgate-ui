@@ -148,7 +148,7 @@ async function connect(email, password, md5) {
 function disconnect() { account = {}; write(ACCOUNT, account); pages.clear(); }
 function accountState() { return { connected: !!account.Token, userId: account.UserId || null }; }
 function deviceUrl(relative) {
-  const base = process.env.TG_RESOURCE_BASE_URL;
+  const base = require('./resource-settings').get();
   if (!base) throw new Error('Configure TG_RESOURCE_BASE_URL with the server LAN HTTP address');
   return base.replace(/\/$/, '') + relative;
 }

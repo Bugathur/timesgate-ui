@@ -2,9 +2,9 @@
 <div class="ne-toolbar">
   <div class="ne-title"><label for="native-id">Название оформления</label><input id="native-id" value="Новое оформление" maxlength="64" autocomplete="off"><span id="native-save-state" class="hint" role="status">Черновик</span></div>
   <label class="ne-open">Мои оформления<select id="native-saved" aria-label="Открыть сохранённое оформление"><option value="">Выберите оформление…</option></select></label>
-  <button id="native-save">Сохранить</button>
-  <label class="ne-screen">Экран<select id="native-screen"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option></select></label>
-  <button id="native-apply" class="primary">Показать</button>
+  <button id="native-new">Новое оформление</button><button id="native-save">Сохранить</button><button id="native-copy">Сохранить копию</button>
+  <label class="ne-screen">На экран<select id="native-screen"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option></select></label>
+  <button id="native-apply" class="primary">Сохранить и показать</button>
 </div>
 <div class="ne-tabs" role="tablist" aria-label="Редактор оформления"><button role="tab" id="native-design-tab" aria-selected="true" aria-controls="native-design">Оформление</button><button role="tab" id="native-data-tab" aria-selected="false" aria-controls="native-data">Источники данных</button></div>
 <div id="native-result" class="ne-notice" role="status" hidden></div>
@@ -18,7 +18,7 @@
     <div class="ne-stage"><div class="ne-stage-caption"><strong>Предпросмотр</strong><span>128 × 128</span></div><div class="ne-canvas-wrap"><canvas id="native-canvas" width="128" height="128" tabindex="0" aria-label="Предпросмотр оформления. Перетащите элемент или используйте стрелки для перемещения."></canvas></div><p class="hint">Нажмите на текст, чтобы выбрать. Перетаскивайте его или перемещайте стрелками.</p><p class="hint ne-preview-note">Шрифты показаны приблизительно. На часах используются оригинальные шрифты Divoom.</p><button id="native-preview" class="ne-subtle">Обновить значения метрик</button></div>
     <aside class="ne-inspector"><h3>Свойства элемента</h3><div id="native-properties"></div></aside>
   </div>
-  <details class="ne-advanced"><summary>Импорт, экспорт и JSON</summary><div class="row"><label class="ne-file">Импортировать оформление<input type="file" id="native-import" accept="application/json"></label><button id="native-bundle">Скачать с фоном</button><button id="native-export">Скачать JSON</button><button id="native-copy">Сохранить копию</button><button id="native-new">Новое оформление</button><button id="native-delete" class="danger">Удалить сохранённое</button></div><details><summary>Редактировать нативный JSON</summary><textarea id="native-json" rows="12" spellcheck="false" aria-label="Нативный JSON Divoom"></textarea><button id="native-sync">Применить JSON к редактору</button></details></details>
+  <details class="ne-advanced"><summary>Импорт, экспорт и JSON</summary><div class="row"><label class="ne-file">Импортировать оформление<input type="file" id="native-import" accept="application/json"></label><button id="native-bundle">Скачать с фоном</button><button id="native-export">Скачать JSON</button><button id="native-delete" class="danger">Удалить сохранённое</button></div><details><summary>Редактировать нативный JSON</summary><textarea id="native-json" rows="12" spellcheck="false" aria-label="Нативный JSON Divoom"></textarea><button id="native-sync">Применить JSON к редактору</button></details></details>
 </div>
 <div id="native-data" role="tabpanel" aria-labelledby="native-data-tab" hidden>
   <div class="ne-source-layout"><aside><h3>Мои источники</h3><p class="hint">Один источник можно использовать в нескольких элементах и на разных экранах.</p><select id="native-sources" aria-label="Открыть источник"><option value="">Новый источник…</option></select><button id="native-source-new">＋ Новый источник</button></aside>
