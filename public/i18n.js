@@ -56,7 +56,7 @@
         // Placeholders normally appear in order; reorder substitutions for sparse templates.
         const order = [...source.matchAll(/\{(\d+)\}/g)].map(m => Number(m[1]));
         const mapped = translation.replace(/\{(\d+)\}/g, (_, n) => '{' + order.indexOf(Number(n)) + '}');
-        return { regex: new RegExp('^' + escaped + '$'), translation: mapped };
+        return { regex: source === '{0} screen{1}' ? /^(\d+) screen(s?)$/ : new RegExp('^' + escaped + '$'), translation: mapped };
       });
     document.documentElement.lang = 'ru'; translate(document.documentElement);
     new MutationObserver(records => {

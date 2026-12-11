@@ -169,7 +169,7 @@
 </header>
 
 <main>
-  <section class="wide">
+  <section class="wide" id="screens" data-navigation-group="Экраны">
     <h2>Screens</h2>
     <div class="gate" id="gate"></div>
     <p class="hint">Tap screens to choose which ones per-screen actions (faces, pictures, GIFs, text) apply to.
@@ -178,7 +178,7 @@
     <div id="found" class="list" hidden style="margin-top:10px"></div>
   </section>
 
-  <section class="wide">
+  <section class="wide" id="scenes" data-navigation-group="Экраны">
     <h2>Scenes</h2>
     <div class="chips" id="sceneList"></div>
     <div class="row" style="margin-top:12px">
@@ -190,7 +190,7 @@
   <!-- Each enabled plugin's panel goes here (see PLUGINS.md). -->
   <div id="pluginPanels" style="display:contents"></div>
 
-  <section class="wide">
+  <section class="wide" id="effects" data-navigation-group="Устройство">
     <h2>Effects</h2>
     <div class="chips" id="fxList"></div>
     <div class="row" style="margin-top:12px">
@@ -213,7 +213,7 @@
     <p class="hint">Flashes the backlight in time with the beat (keeps going with this page closed). Pair it with Disco floor for the full effect.</p>
   </section>
 
-  <section class="wide">
+  <section class="wide" id="text-banner" data-navigation-group="Контент">
     <h2>Text banner</h2>
     <div class="row"><input type="text" id="bnText" class="grow" value="Kia ora! ★" maxlength="200"></div>
     <div class="row">
@@ -234,7 +234,7 @@
     <p class="hint">Animations can have at most 40 frames, so longer messages scroll in bigger jumps. Short messages scroll smoothest.</p>
   </section>
 
-  <section>
+  <section id="display" data-navigation-group="Устройство">
     <h2>Display</h2>
     <div class="row">
       <div class="seg"><button id="scrOn">Screen on</button><button id="scrOff">Screen off</button></div>
@@ -253,7 +253,7 @@
     </div>
   </section>
 
-  <section>
+  <section id="clock-faces" data-navigation-group="Контент">
     <h2>Clock faces</h2>
     <div class="row">
       <select id="faceSource" class="grow">
@@ -261,14 +261,14 @@
       </select>
       <button id="loadFaces">Load</button>
     </div>
-    <p class="hint">Catalog entries show real previews when provided by Divoom. Missing previews and editable source files are not synthesized.</p><div id="faces" class="list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:520px;overflow:auto"><div style="padding:10px" class="hint">Press Load to browse Divoom's face catalogue. Per-screen faces go to the selected screens.</div></div>
+    <p class="hint">Выберите циферблат по превью. Для увеличения нажмите на изображение; установка выполняется отдельной кнопкой.</p><p id="clock-face-status" class="hint" role="status"></p><p id="clock-preview-progress" class="hint"></p><div id="faces" class="list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:520px;overflow:auto"><div style="padding:10px" class="hint">Press Load to browse Divoom's face catalogue. Per-screen faces go to the selected screens.</div></div>
     <div class="row" style="margin-top:10px">
       <label>Clock ID</label><input type="number" id="clockId" style="width:100px">
       <button id="applyClock">Apply</button>
     </div>
   </section>
 
-  <section>
+  <section id="visualizer" data-navigation-group="Устройство">
     <h2>Visualizer</h2>
     <div class="row">
       <label>Style</label><input type="number" id="eqPos" value="0" min="0">
@@ -283,13 +283,13 @@
     </div>
   </section>
 
-  <section>
+  <section id="microphone" data-navigation-group="Устройство">
     <h2>Microphone</h2>
     <div id="micCard"></div>
     <p class="hint">Plugins such as the music visualizer listen through this. It only runs while one of them needs it, and nothing is recorded to disk.</p>
   </section>
 
-  <section>
+  <section id="picture" data-navigation-group="Контент">
     <h2>Picture</h2>
     <div class="row"><input type="file" id="imgFile" accept="image/*" class="grow"></div>
     <div class="row"><label><input type="checkbox" id="span"> Stretch one picture across all 5 screens</label></div>
@@ -301,7 +301,7 @@
     <p class="hint">Animated GIFs play too (up to 40 frames), including stretched across all 5 screens. Pictures overlay whatever face is showing; pick a face again to go back.</p>
   </section>
 
-  <section>
+  <section id="animated-gif" data-navigation-group="Настройки">
     <h2>Animated GIF</h2>
     <div class="row"><input type="file" id="gifFile" accept="image/gif" class="grow"></div>
     <div class="row"><input type="url" id="gifUrl" class="grow" placeholder="…or a GIF URL the device can reach"></div>
@@ -309,7 +309,7 @@
     <p class="hint">Uploaded GIFs are hosted by this computer so the device can download them. Use 128×128 (or 64/32/16).</p>
   </section>
 
-  <section>
+  <section id="legacy-text" data-navigation-group="Настройки">
     <h2>Text</h2>
     <div class="row"><input type="text" id="text" class="grow" value="Привет!" maxlength="500"></div>
     <div class="row">
@@ -329,7 +329,7 @@
     </div>
   </section>
 
-  <section class="tools">
+  <section class="tools" id="tools" data-navigation-group="Устройство">
     <h2>Tools</h2>
     <div class="row"><label>Timer</label></div>
     <div class="row team"><b></b>
@@ -362,7 +362,7 @@
     </div>
   </section>
 
-  <section>
+  <section id="settings" data-navigation-group="Настройки">
     <h2>Settings</h2>
     <div class="row">
       <label>Clock</label>
@@ -402,7 +402,7 @@
     <p id="sysInfo" class="hint" style="margin-top:6px">…</p>
   </section>
 
-  <section class="wide" id="buttons">
+  <section class="wide" id="buttons" data-navigation-group="Настройки">
     <h2>Buttons</h2>
     <div class="row"><span id="btStatus" class="hint" style="margin:0"></span><select id="btDevice" hidden aria-label="Controller"></select></div>
     <div class="row"><span id="btWifi" class="hint" style="margin:0"></span>
@@ -419,7 +419,7 @@
     <p class="hint">Press a button (or move the joystick) on your button box — USB or Wi-Fi — it appears here and lights up when pressed. Choose what a press does, and optionally something different when it's held for a second. Works with this page closed.</p>
   </section>
 
-  <section class="wide" id="plugins">
+  <section class="wide" id="plugins" data-navigation-group="Настройки">
     <h2>Plugins</h2>
     <p class="hint" style="margin-top:0">▲ and ▼ change the order of the cards on this page (and of the "next / previous feature" buttons).</p>
     <div id="plList" class="list" style="max-height:none"></div>
@@ -443,7 +443,7 @@
       <a href="/docs.html">How to write a plugin →</a></p>
   </section>
 
-  <section class="wide">
+  <section class="wide" id="raw-command" data-navigation-group="Настройки">
     <h2>Raw command</h2>
     <textarea id="raw" rows="3">{ "Command": "Channel/GetIndex" }</textarea>
     <div class="row" style="margin-top:8px"><button id="sendRaw">Send</button><span class="hint" style="margin:0">Any Divoom API JSON — LocalToken is added for you. Replies show in the log.</span></div>
@@ -728,66 +728,21 @@ $('indepMode').onclick = () => {
   } catch {}
 })();
 
-let facePage = 1;
-$('faceSource').onchange = () => { facePage = 1; };
-$('loadFaces').onclick = async () => {
-  try {
-  const src = $('faceSource').value, whole = src === 'whole';
-  const box = $('faces');
-  box.innerHTML = '<div class="hint" style="padding:10px">Loading…</div>';
-  let items = [];
-  if (src === 'assigned') { await loadPresets(); items = [...clockResources.entries()].map(([id, FileId]) => ({ id, name: 'Clock ' + id, raw: { FileId } })); }
-  else if (whole) {
-    const r = await cloud('Channel/Get5LcdClockListForCommon', { DeviceId: deviceId || undefined, Page: facePage });
-    items = (r.ClockList || []).map(c => ({ id: c.ClockId, name: c.ClockName, raw: c }));
-  } else {
-    const r = await cloud('Channel/GetDialList', { DialType: src.slice(5), DeviceType: 'LCD', Page: facePage });
-    items = (r.DialList || []).map(c => ({ id: c.ClockId, name: c.Name, raw: c }));
-  }
-  box.innerHTML = '';
-  if (facePage > 1) {
-    const prev = document.createElement('button');
-    prev.innerHTML = '<small>← Previous page</small>';
-    prev.onclick = () => { facePage--; $('loadFaces').click(); };
-    box.append(prev);
-  }
-  if (!items.length) box.insertAdjacentHTML('beforeend', '<div class="hint" style="padding:10px">Nothing more here.</div>');
-  for (const it of items) {
-    const b = document.createElement('button');
-    b.innerHTML = '<span></span> <small></small>';
-    b.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;min-height:110px';
-    b.title = 'Установить на ' + (whole ? 'все пять экранов' : 'выбранные экраны');
-    b.firstChild.textContent = it.name; b.firstChild.translate = false; b.lastChild.textContent = '#' + it.id + ' · ' + (whole ? '5 screens' : src === 'assigned' ? 'assigned resource' : src.slice(5));
-    const preview = Object.entries(it.raw || {}).find(([key, value]) => /preview|image|cover/i.test(key) && typeof value === 'string' && /^https?:\/\//.test(value) && /\.(png|jpe?g|gif|webp)(\?|$)/i.test(value));
-    if (preview) { const image = document.createElement('img'); image.src = preview[1]; image.alt = it.name; image.loading = 'lazy'; image.style.cssText = 'max-width:128px;max-height:128px'; b.prepend(image); }
-    else if (!clockResources.has(it.id)) { const missing = document.createElement('small'); missing.textContent = 'Preview not supplied by API'; b.append(missing); }
-    b.onclick = async () => { $('clockId').value = it.id; b.disabled = true; try { await applyFace(it.id); log('Циферблат установлен: ' + it.name, 'o'); } catch (error) { log(error.message, 'e'); } finally { b.disabled = false; } };
-    const action = document.createElement('strong'); action.textContent = whole ? 'Установить на все экраны' : 'Установить на выбранные'; action.style.cssText = 'font-size:12px;color:var(--accent);margin-top:4px'; b.append(action);
-    const wrapper = document.createElement('div'); wrapper.append(b);
-    const resource = clockResources.get(it.id);
-    if (resource && typeof TG !== 'undefined') {
-      const image = document.createElement('img'); image.style.cssText = 'width:128px;height:128px;object-fit:contain;image-rendering:pixelated'; image.alt = 'Original clock resource';
-      TG.plugin('gallery').api('/preview?fileId=' + encodeURIComponent(resource)).then(asset => { if (asset.status === 'decoded') image.src = asset.previewUrl; }).catch(() => {}); b.prepend(image);
-      const importButton = document.createElement('button'); importButton.textContent = 'Import graphical resource';
-      importButton.onclick = async () => { try { const asset = await TG.plugin('gallery').api('/import', { metadata: { FileId: resource, FileName: it.name, ClockId: it.id, source: 'clock-face-resource' } }); log(asset.status === 'decoded' ? 'Clock graphics imported to Divoom Gallery library.' : 'Original saved; format could not be decoded: ' + asset.error, asset.status === 'decoded' ? 'o' : 'e'); window.dispatchEvent(new Event('tg-media-changed')); } catch (error) { log(error.message, 'e'); } };
-      wrapper.append(importButton);
-    }
-    box.append(wrapper);
-  }
-  if (items.length >= 30) {
-    const more = document.createElement('button');
-    more.innerHTML = '<small>Next page →</small>';
-    more.onclick = () => { facePage++; $('loadFaces').click(); };
-    box.append(more);
-  }
-  } catch (error) { $('faces').textContent = 'Не удалось загрузить каталог: ' + (window.TGI18n?.t(error.message) || error.message); }
-};
+// Catalog cards and decoded previews are handled by clock-faces.js.
+function checkFaceReply(reply) {
+  if (reply?.cancelled) throw new Error('Отправка отменена. Проверьте состояние очереди устройства.');
+  if (reply?.error) throw new Error(reply.error);
+  if (!reply || !(reply.ReturnCode === 0 || reply.error_code === 0 || reply.error_code === 'DeviceToken is err')) throw new Error('Устройство не подтвердило приём команды.');
+  return reply;
+}
 async function applyFace(id) {
   if ($('faceSource').value === 'whole') {
-    lastContent = { type: 'face', id };
-    return cmd({ Command: 'Channel/Set5LcdWholeClockId', ClockId: id });
+    const reply = checkFaceReply(await cmd({ Command: 'Channel/Set5LcdWholeClockId', ClockId: id }));
+    lastContent = { type: 'face', id }; return reply;
   }
-  await perScreen(i => ({ Command: 'Channel/SetClockSelectId', ClockId: id, LcdIndex: i }));
+  if (!sel().length) throw new Error('Выберите хотя бы один экран в верхней панели.');
+  if (presetId() === undefined) throw new Error('Не загружены наборы экранов. Найдите устройство в разделе подключения.');
+  return perScreen(i => ({ Command: 'Channel/SetClockSelectId', ClockId: id, LcdIndex: i }), checkFaceReply);
 }
 $('applyClock').onclick = () => {
   const id = Number($('clockId').value);
@@ -796,12 +751,14 @@ $('applyClock').onclick = () => {
 };
 
 // Per-screen channel commands: switch to the preset, then one command per selected screen.
-async function perScreen(build) {
+async function perScreen(build, check = reply => reply) {
   if (!needSel()) return;
   const p = presetId();
   if (p === undefined) return log('Use "Find on network" so the independent presets can load.', 'e');
-  if (hardware !== 402) await cmd({ Command: 'Channel/Set5LcdChannelType', ChannelType: 1, LcdIndependence: p }, true);
-  for (const i of sel()) await cmd({ ...build(i), LcdIndependence: p });
+  if (hardware !== 402) check(await cmd({ Command: 'Channel/Set5LcdChannelType', ChannelType: 1, LcdIndependence: p }, true));
+  const replies = [];
+  for (const i of sel()) replies.push(check(await cmd({ ...build(i), LcdIndependence: p })));
+  return replies;
 }
 $('applyEq').onclick = () => perScreen(i => ({ Command: 'Channel/SetEqPosition', EqPosition: Number($('eqPos').value), LcdIndex: i }));
 
@@ -1242,6 +1199,7 @@ window.addEventListener('load', async () => {
 <script src="scenes.js"></script>
 <script src="navigation.js"></script>
 <script src="plugins.js"></script>
+<script src="clock-faces.js"></script>
 <script src="buttons.js"></script>
 <script src="ui.js"></script>
 </body>

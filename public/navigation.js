@@ -21,7 +21,8 @@
   for (let i = 0; i < 5; i++) { const button = document.createElement('button'); button.textContent = i + 1; button.onclick = () => document.querySelector('#gate').children[i].click(); screenPicker.append(button); }
   const syncScreens = () => screenPicker.querySelectorAll('button').forEach((b, i) => { const checked = document.querySelector('#gate').children[i]?.classList.contains('sel'); b.classList.toggle('primary', checked); b.setAttribute('aria-pressed', String(checked)); });
   new MutationObserver(syncScreens).observe(document.querySelector('#gate'), { subtree: true, attributes: true, attributeFilter: ['class'] }); syncScreens();
-  nav.append(tabs, select, search, screenPicker); header.insertBefore(nav, status);
+  const links = document.createElement('div'); links.className = 'navigation-links'; links.setAttribute('aria-label', 'Разделы текущей группы');
+  nav.append(tabs, select, search, links, screenPicker); header.insertBefore(nav, status);
   const breadcrumb = document.createElement('p'); breadcrumb.className = 'navigation-caption'; nav.append(breadcrumb);
   let requested = /^#[\w-]+$/.test(location.hash) ? location.hash.slice(1) : localStorage.getItem('tg-navigation') || '';
   let sections = [], active = requested, group = groups[0];
@@ -35,7 +36,14 @@
     if (['Display', 'Effects', 'Visualizer', 'Microphone', 'Tools', 'Подключение устройства'].includes(title)) return 'Устройство';
     return 'Настройки';
   }
+  function resolve(id) {
+    if (sections.some(section => section.id === id)) return id;
+    const legacy = /^view-(.+)-\d+$/.exec(id || '');
+    const target = legacy?.[1] === 'text' ? 'legacy-text' : legacy?.[1];
+    return target && sections.some(section => section.id === target) ? target : id;
+  }
   function show(id, persist = true) {
+    id = resolve(id);
     const sec = sections.find(s => s.id === id); if (!sec) return;
     active = id; group = category(sec); screenPicker.hidden = id === 'plugin-native';
     sections.forEach(s => s.classList.toggle('navigation-hidden', s !== sec));
@@ -50,6 +58,14 @@
       button.onclick = () => { search.value = ''; show(sections.find(s => category(s) === name)?.id); };
       tabs.append(button);
     }
+    const direct = group === 'Контент' || group === 'Экраны';
+    links.replaceChildren(); links.hidden = !direct; select.hidden = direct && !search.value.trim();
+    const names = { 'plugin-gallery': 'Библиотека и каталог', 'plugin-native': 'Редактор оформлений', 'clock-faces': 'Циферблаты', 'text-banner': 'Баннер', picture: 'Панорама' };
+    if (direct) for (const section of sections.filter(section => category(section) === group)) {
+      const button = document.createElement('button'); button.textContent = names[section.id] || section.querySelector('h2').textContent;
+      button.dataset.section = section.id; button.classList.toggle('on', section.id === active); button.setAttribute('aria-current', section.id === active ? 'page' : 'false');
+      button.onclick = () => { search.value = ''; show(section.id); }; links.append(button);
+    }
     const query = search.value.trim().toLocaleLowerCase();
     const matches = sections.filter(s => query ? (s.querySelector('h2')?.textContent + ' ' + category(s)).toLocaleLowerCase().includes(query) : category(s) === group);
     select.replaceChildren();
@@ -61,9 +77,10 @@
   function scan() {
     sections = [...document.querySelectorAll('main section')].filter(s => s.parentElement.matches('main, #pluginPanels'));
     sections.forEach((s, i) => { if (!s.id) s.id = 'view-' + window.TGI18n.originalText(s.querySelector('h2')).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + i; });
+    active = resolve(active); requested = resolve(requested);
     const restored = sections.find(s => s.id === requested);
     if (restored) { active = restored.id; requested = ''; }
-    show(sections.some(s => s.id === active) ? active : sections.find(s => window.TGI18n.originalText(s.querySelector('h2')) === 'Screens')?.id, false);
+    show(sections.some(s => s.id === active) ? active : sections.find(s => s.id === 'screens')?.id, false);
   }
   select.onchange = () => { if (select.value) { const id = select.value; search.value = ''; show(id); } };
   search.oninput = refresh;

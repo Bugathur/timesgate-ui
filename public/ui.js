@@ -18,7 +18,6 @@
   const faces=document.querySelector('#faces').closest('section');let loaded=false;
   const load=()=>{if(!faces.classList.contains('navigation-hidden')&&!loaded){loaded=true;document.querySelector('#loadFaces').click();}};
   new MutationObserver(load).observe(faces,{attributes:true,attributeFilter:['class']});load();
-  const source=document.querySelector('#faceSource'),change=source.onchange;source.onchange=event=>{change?.(event);document.querySelector('#loadFaces').click();};
   document.querySelector('#loadFaces').textContent='Обновить';
   const id=document.querySelector('#clockId');const row=id.closest('.row'),details=document.createElement('details');details.className='ui-details';details.innerHTML='<summary>Установить по известному ID</summary>';row.before(details);details.append(row);
   // Older dedicated panels are kept for panorama and legacy firmware workflows.

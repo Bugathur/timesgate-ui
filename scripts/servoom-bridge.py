@@ -117,7 +117,7 @@ def main(request):
         return [dict(id=value.value, name=value.name.replace('_', ' ').title()) for value in GalleryCategory]
     if operation == 'cloud':
         allowed = {'UserLogin', 'GetCategoryFileListV2', 'SearchGalleryV3', 'Cloud/GalleryInfo',
-                   'Channel/StoreClockGetClassify', 'Channel/StoreClockGetList', 'Channel/Get5LcdInfoV2'}
+                   'Channel/StoreClockGetClassify', 'Channel/StoreClockGetList', 'Channel/Get5LcdInfoV2', 'Device/GetClockInfoV3'}
         if request['command'] not in allowed:
             raise ValueError('Unsupported read-only cloud operation')
         return DivoomSession(Settings(max_retries=1, request_timeout=20)).post_json(request['command'], request.get('body', {}))

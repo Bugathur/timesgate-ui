@@ -1,6 +1,7 @@
 module.exports = tg => {
   const media = require('../../media-library');
   const engine = require('../../engine');
+  const clocks = require('../../clock-catalog').createClockCatalog({ cloud: media.cloud, remote: media.remote });
   const admin = ctx => { if (!ctx.local) throw Object.assign(new Error('Local network access required'), { status: 403 }); };
   const selections = ctx => {
     const screens = ctx.body.screens;
@@ -30,6 +31,8 @@ module.exports = tg => {
       unit.rememberContent(screens, { type: asset.frames > 1 ? 'gif' : 'image', assetId: asset.id, name: asset.name });
       return result;
     },
+    'GET /clock-preview': ctx => clocks.preview(engine.unit(ctx.unit), ctx.query.get('clockId')),
+    'GET /clock-document': ctx => { admin(ctx); return clocks.document(engine.unit(ctx.unit), ctx.query.get('clockId')); },
     'GET /clock-resources': async ctx => {
       const unit = engine.unit(ctx.unit);
       if (!unit.deviceId) throw new Error('DeviceId required; discover or connect the Times Gate');

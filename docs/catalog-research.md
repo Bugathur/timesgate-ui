@@ -1,6 +1,6 @@
 # Divoom catalogs: observed contracts and implemented resource reuse
 
-Checked against real cloud responses on 2026-12-10. Public response samples are under `research/`; original artwork bytes are kept only in the local media storage, not committed to this repository.
+Checked against real cloud responses on 2026-12-10 and 2026-12-11. Public response samples are under `research/`; original artwork bytes are kept only in the local media storage, not committed to this repository.
 
 | Operation | Evidence and application behavior |
 | --- | --- |
@@ -8,6 +8,7 @@ Checked against real cloud responses on 2026-12-10. Public response samples are 
 | `Channel/GetDialList` | Returns names, ClockIds and pagination. The inspected page has no direct preview URLs. Installation by ID remains available. |
 | `Channel/Get5LcdClockListForCommon` | Returns whole-device IDs, titles and descriptions; reused by Clock faces. |
 | `Channel/Get5LcdInfoV2` | Returns assigned presets and actual `ClockImagePixelId` paths. Those paths are decoded for real previews and can be imported from Clock faces or Gallery. |
+| `Device/GetClockInfoV3` | Anonymous request with the selected DeviceId, Hardware 402, DeviceType LCD and ClockId returns the full clock record. Actual AppImageUrl/DeviceImageUrl references are resolved and decoded through servoom for catalog previews. Raw Divoom JSON can be downloaded from the card. |
 | `Device/GetTimeDialFontList` | Empty for the inspected request without DeviceId; populated with the selected real DeviceId. Real IDs, dimensions, charset and firmware file links are used in the editor. A font-4 binary downloaded successfully. |
 | `GetCategoryFileListV2` | Anonymous listings of 128×128 static/animated artwork work. The Gallery sends the real size bitmask (16), FileType 2/3/5 and Version 19, with category, sort and pagination. |
 | `SearchGalleryV3` | Actual anonymous search for space at 128×128 returned 99 records in the first 100-record request. Small offset requests incorrectly returned empty despite subsequent records being present in that first block. The application caches the supported first block and paginates it locally; beyond that block it retains normal cloud offset requests without inventing a total. Static/latest and animated/popular category requests also returned real records. No login is imposed for these operations. |
@@ -34,9 +35,17 @@ These are static rendered graphics, not layer/item descriptions or clean GIF bac
 
 Real 128×128 static and animated gallery resources decoded as format 26. Real layered sources decoded as format 39, including multi-frame examples. Formats 31 and 40 are handled by the existing servoom code; they have not yet appeared in the limited live sample fetched during this integration. Do not report those as live-verified solely because the library supports them.
 
-## Editable layouts remain a distinct investigation
+## Full clock records and editable layouts
 
-A composited binary graphic does not recover TextIds, font choices or external metric URLs. The authenticated bound-device store responses still need inspection with a connected account before claiming import of a published layout as editable `Draw/SendHttpItemList`. The UI does not manufacture such a layout. User-supplied native JSON and portable composition bundles are supported independently.
+The earlier conclusion based only on summary lists was incomplete. On 2026-12-11, real anonymous `Device/GetClockInfoV3` requests returned `AppImageUrl`, `DeviceImageUrl`, `ItemList`, `ItemList2`, `ItemIdList` and `AppList` depending on the clock. Clock 182 contains positions, font IDs, colours, image references and `disp` element records. Clock 7 includes application/source configuration in AppList. Raw descriptions are downloadable in Clock faces; no account is required for the inspected records.
+
+Clock 7's AppImageUrl decoded as format 26, 128×128, one frame: a rendered BTC dashboard. Clock 182's AppImageUrl decoded as format 17, 64×64, one frame: rendered weather/time graphics. These are actual binary previews, not fabricated images or clean backgrounds. Clock catalog thumbnails load lazily, use a persistent media cache and can be imported into the existing library. Cloud download timeouts are reported as unavailable downloads, separately from unsupported formats.
+
+The returned `disp`/ItemList and AppList schema differs from `Draw/SendHttpItemList` type 22/23. Downloading this JSON does not yet convert it into an editable native composition. A verified conversion remains unimplemented; the UI does not claim that a flattened preview is a full editable clock.
+
+## Remaining editable import work
+
+A composited binary graphic does not recover TextIds, font choices or external metric URLs. The V3 schema needs verified conversion, and authenticated bound-device store responses still need inspection with a connected account before claiming import of a published layout as editable `Draw/SendHttpItemList`. The UI does not manufacture such a layout. User-supplied native JSON and portable composition bundles are supported independently.
 
 References:
 - https://github.com/fabkury/servoom/blob/main/FILE_FORMATS.md
