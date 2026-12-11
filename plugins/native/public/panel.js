@@ -5,8 +5,8 @@
   let reloadDraftSaved=false;
   const externalSources = new Set();
   const types = ['Секунды', 'Минуты', 'Часы', 'До / после полудня', 'Время ЧЧ:ММ', 'Время ЧЧ:ММ:СС', 'Год', 'День', 'Месяц', 'Месяц и год', 'Месяц и день', 'Дата', 'День недели (2 буквы)', 'День недели (3 буквы)', 'День недели', 'Название месяца', 'Температура', 'Максимальная температура', 'Минимальная температура', 'Погода', 'Уровень шума', 'Текст', 'Метрика из HTTP'];
-  const initial = () => ({ Command: 'Draw/SendHttpItemList', LcdIndex: 0, NewFlag: 1, BackgroudGif: '', ItemList: [{ TextId: 0, type: 22, x: 0, y: 48, font: 4, TextWidth: 128, Textheight: 20, dir: 0, speed: 100, align: 3, color: '#ffffff', TextString: 'Ваш текст' }] });
-  const documentValue = () => JSON.parse(el('json').value);
+  const initial = () => ({ Command: 'Draw/SendHttpItemList', LcdIndex: 0, NewFlag: 1, BackgroudGif: '', ItemList: [{ TextId: 2, type: 22, x: 0, y: 48, font: 4, TextWidth: 128, Textheight: 20, dir: 0, speed: 100, align: 3, color: '#ffffff', TextString: 'Ваш текст' }] });
+  const documentValue = () => TGNativeIds.normalize(JSON.parse(el('json').value));
   const userOption = (label, value) => { const option = new Option(label, value); option.translate = false; return option; };
   const text = (tag, content, cls) => { const node = document.createElement(tag); node.textContent = content; if (cls) node.className = cls; return node; };
   const notice = (message, error = false) => { el('result').hidden = !message; el('result').textContent = message; el('result').dataset.error = error; if(error && /не включён|Включите плагин/.test(message)){const button=text('button','Открыть управление плагинами');button.onclick=()=>TGNavigation.open('plugins');el('result').append(document.createTextNode(' '),button);}if(error && /Отправка отменена/.test(message)){const button=text('button','Управление отправкой');button.onclick=()=>TGNavigation.open('device-output');el('result').append(document.createTextNode(' '),button);}if(error && /адрес сервера|адрес ресурсов/i.test(message)){const button=text('button','Настроить адрес ресурсов');button.onclick=()=>TGNavigation.open('resource-settings');el('result').append(document.createTextNode(' '),button);} };
@@ -17,7 +17,7 @@
     catch (error) { notice(window.TGI18n?.t(error.message) || error.message, true); }
     finally { if (button) button.disabled = false; }
   };
-  function write(doc, changed = true) { el('json').value = JSON.stringify(doc, null, 2); if (changed) { reloadDraftSaved=false; notice(''); dirty = true; el('save-state').textContent = 'Есть несохранённые изменения'; } draw(); scheduleValues(); }
+  function write(doc, changed = true) { el('json').value = JSON.stringify(TGNativeIds.normalize(doc), null, 2); if (changed) { reloadDraftSaved=false; notice(''); dirty = true; el('save-state').textContent = 'Есть несохранённые изменения'; } draw(); scheduleValues(); }
   async function refresh() {
     config = await p.api('/config'); config.names ||= {}; config.sourceNames ||= {};
     el('saved').replaceChildren(new Option('Выберите оформление…', ''), ...Object.keys(config.compositions).map(id => userOption(config.names[id] || id, id)));
@@ -50,9 +50,9 @@
     if (!mayDiscard()) return false; savedId = ''; el('saved').value = ''; el('id').value = 'Новое оформление'; selected = 0; const doc = initial(); doc.LcdIndex = screen; doc.BackgroudGif = background; write(doc); sync(); tab('design'); notice(''); return true;
   }
   el('new').onclick = () => create();
-  el('apply').onclick = run(async () => { await saveCurrent(); const result=await p.api('/apply', { id: savedId, name: el('id').value.trim(), document: documentValue() });if(result.cancelled)throw Error('Отправка отменена. Проверьте управление отправкой устройства.');return result; }, result => result?.unchanged ? 'Это оформление уже показано на экране.' : result?.cancelled ? 'Отправка отменена. Откройте «Устройство → Отправка на устройство».' : 'Оформление отправлено на экран ' + (Number(el('screen').value) + 1) + '.');
+  el('apply').onclick = run(async () => { await saveCurrent(); const result=await p.api('/apply', { id: savedId, name: el('id').value.trim(), document: documentValue() });if(result.cancelled)throw Error('Отправка отменена. Проверьте управление отправкой устройства.');return result; }, result => result?.cancelled ? 'Отправка отменена. Откройте «Устройство → Отправка на устройство».' : 'Оформление отправлено на экран ' + (Number(el('screen').value) + 1) + '.');
   function download(data, extension) { const url = URL.createObjectURL(new Blob([data], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = (el('id').value || 'оформление') + extension; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
-  el('export').onclick = run(() => download(el('json').value, '.json'));
+  el('export').onclick = run(() => download(JSON.stringify(documentValue(),null,2), '.json'));
   el('bundle').onclick = run(async () => download(JSON.stringify(await p.api('/bundle', { document: documentValue() }), null, 2), '.bundle.json'));
   el('import').onchange = run(async () => {
     const file = el('import').files[0]; if (!file) return;
@@ -200,7 +200,7 @@
   el('background-clear').onclick = () => { el('background').value = ''; el('background').oninput(); };
   el('resources').onchange = () => { el('background').value=el('resources').value; el('background').oninput(); };
   async function resources() { const list=await p.api('/resources'); resourceList=list; const current=documentValue().BackgroudGif||''; el('resources').replaceChildren(new Option('Без фона',''),...list.map(resource=>userOption(resource.name,resource.url))); el('resources').value=current; draw(); }
-  el('add').onclick = () => { const doc=documentValue(), used=new Set(doc.ItemList.map(item=>item.TextId)), id=Array.from({length:40},(_,i)=>i).find(i=>!used.has(i)); if(id==null){notice('Можно добавить не более 40 элементов.',true);return;} doc.ItemList.push({...initial().ItemList[0],TextId:id,y:Math.min(108,doc.ItemList.length*24)}); selected=doc.ItemList.length-1; write(doc);sync();p.el('#native-prop-type')?.focus(); };
+  el('add').onclick = () => { const doc=documentValue(), id=TGNativeIds.next(doc.ItemList); if(id==null){notice('Можно добавить не более 38 элементов.',true);return;} doc.ItemList.push({...initial().ItemList[0],TextId:id,y:Math.min(108,doc.ItemList.length*24)}); selected=doc.ItemList.length-1; write(doc);sync();p.el('#native-prop-type')?.focus(); };
   el('remove').onclick = () => { const doc=documentValue(); doc.ItemList.splice(selected,1); selected=Math.max(0,selected-1);write(doc);sync(); };
   el('gif').onchange = run(async () => {
     const file=el('gif').files[0]; if(!file)return; notice('Загружаю фон…');

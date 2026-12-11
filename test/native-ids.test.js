@@ -1,0 +1,30 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const ids=require('../public/native-ids');
+const item=id=>({TextId:id,type:22,x:0,y:0,font:4,TextWidth:128,Textheight:20,dir:0,speed:100,align:3,color:'#ffffff',TextString:'Ваш текст'});
+const document=list=>({Command:'Draw/SendHttpItemList',LcdIndex:0,NewFlag:1,BackgroudGif:'',ItemList:list.map(item)});
+test('native ID normalization preserves valid IDs, avoids collisions and rejects ambiguous partial updates',()=>{
+  const original=document([0,1,2,4]);const normalized=ids.normalize(original);
+  assert.deepEqual(normalized.ItemList.map(i=>i.TextId),[3,5,2,4]);assert.deepEqual(original.ItemList.map(i=>i.TextId),[0,1,2,4]);
+  assert.deepEqual(ids.normalize(normalized),normalized);assert.equal(ids.next(normalized.ItemList),6);
+  assert.deepEqual(ids.normalize(document([0])).ItemList.map(i=>i.TextId),[2]);
+  assert.throws(()=>ids.normalize(document([2,2])),/повторяющийся/);
+  assert.throws(()=>ids.normalize(document(Array.from({length:39},(_,i)=>i))),/38/);
+  const full=ids.normalize(document(Array.from({length:38},(_,i)=>i)));assert.equal(ids.next(full.ItemList),null);
+  assert.throws(()=>ids.normalize({...document([0]),NewFlag:0}),/Частичное обновление/);
+  const patch={...document([7]),NewFlag:0};assert.deepEqual(ids.normalize(patch),patch);
+});
+test('saved compositions, imports and recovery drafts migrate without sends or lost source bindings',()=>{
+  const factory=require('../plugins/native/server');let saved=0;
+  const legacy=document([0,1,2]),draft={document:structuredClone(legacy),sourceTarget:1,fields:{secret:'unchanged'}};
+  const settings={compositions:{old:legacy},names:{old:'Старое'},drafts:{session:draft},sources:{cpu:{url:'http://internal',headers:{Authorization:'secret'}}}};
+  const api=factory({settings,save(){saved++;}}).routes;
+  assert.equal(saved,1);assert.deepEqual(settings.compositions.old.ItemList.map(i=>i.TextId),[3,4,2]);assert.equal(draft.sourceTarget,4);
+  assert.equal(settings.sources.cpu.headers.Authorization,'secret');assert.equal(settings.names.old,'Старое');
+  const ctx=body=>({local:true,body});
+  const raw=document([0,2]);assert.deepEqual(api['POST /validate'](ctx(raw)).ItemList.map(i=>i.TextId),[3,2]);
+  assert.deepEqual(api['POST /import'](ctx({document:raw,resources:{}})).ItemList.map(i=>i.TextId),[3,2]);
+  api['POST /save'](ctx({id:'imported',document:raw}));assert.deepEqual(settings.compositions.imported.ItemList.map(i=>i.TextId),[3,2]);
+  api['POST /draft'](ctx({key:'new-session',draft:{document:raw,sourceTarget:0}}));assert.equal(settings.drafts['new-session'].sourceTarget,3);
+  const count=saved;factory({settings,save(){saved++;}});assert.equal(saved,count,'migration is idempotent on restart');
+});

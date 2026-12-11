@@ -67,3 +67,26 @@ Pausing output invalidates the device queue, including remaining frames of an in
 Локализация встроенных панелей и динамических уведомлений: `public/i18n.js` и `public/locales/ru.json`. JSON API, значения полей, исходные названия каталога и пользовательские данные не переводятся. Для нового пользовательского содержимого используйте `translate="no"`; административные элементы сторонних плагинов переводятся, если их строки есть в словаре. Независимый UX-аудит выполнен после реализации, обнаруженные блокирующие переходы исправлены.
 
 Настройка LAN-адреса ресурсов также доступна в Web UI: «Устройство → Адрес ресурсов для часов». Она сохраняется в `data/resource-settings.json`, имеет приоритет над `TG_RESOURCE_BASE_URL` и переживает перезапуск. Изменение используется новыми назначениями; абсолютные адреса уже сохранённых оформлений автоматически не переписываются.
+
+### Times Gate 2 native text IDs and explicit apply
+
+On the target Hardware 402 device, physical checks on 2026-12-11 showed text with
+TextId 2/3/4 simultaneously, while otherwise identical items 0/1 were not visible.
+The original text, font 4, height 20 and position worked after changing only ID 0
+to 2. This is a compatibility rule for the tested native editor path, not a claim
+that the public Divoom protocol universally forbids IDs 0/1.
+
+The native editor allocates IDs 2–39 (38 items). Saved compositions and drafts are
+migrated locally on plugin initialization, without sending to the device. Full JSON
+and bundle imports remap 0/1 to unused IDs while preserving all already valid IDs.
+Duplicate IDs or more than 38 elements are rejected rather than overwritten.
+Partial documents with 0/1 are rejected because a standalone patch cannot safely
+infer the full document's mapping; import a full NewFlag 1 document instead.
+
+Explicit POST /api/native/apply now always sends a complete NewFlag 1 document
+when that full document is supplied, even if it matches the last send. Callers may
+opt into the existing diff optimization with incremental:true; explicit NewFlag 0
+patches with compatible IDs remain supported. Patches retain other elements and
+the background in the controller's preview. Device-side polling of DispData values
+does not resubmit the composition. Raw device commands and Hardware 400 transport
+are unchanged.

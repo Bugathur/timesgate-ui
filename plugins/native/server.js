@@ -8,6 +8,7 @@ module.exports = tg => {
   const responses = new Map(), requests = new Map(), testing = new Map(), nextPoll = new Map();
   const fs = require('fs'), path = require('path'), crypto = require('crypto');
   const uploads = process.env.TG_MEDIA_UPLOAD_DIR || path.join(__dirname, '../../uploads');
+  const nativeIds = require('../../public/native-ids');
   const admin = ctx => { if (!ctx.local) throw Object.assign(new Error('Trusted computer required'), { status: 403 }); };
   const validId = id => { if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id || '')) throw new Error('Invalid id'); return id; };
   async function sample(id, force = false) {
@@ -74,8 +75,17 @@ module.exports = tg => {
       if (!Number.isInteger(item.type) || item.type < 1 || item.type > 23) throw new Error('Invalid element type');
       if (!(item.x >= 0 && item.y >= 0 && item.TextWidth > 0 && item.Textheight > 0 && item.x + item.TextWidth <= 128 && item.y + item.Textheight <= 128)) throw new Error('Element outside 128×128');
     }
-    return doc;
+    return nativeIds.normalize(doc);
   }
+  // Persist the compatibility migration without sending anything to a device.
+  let migrated = false;
+  function migrate(owner, key) {
+    try { const normalized=validate(owner[key]); if(JSON.stringify(normalized)!==JSON.stringify(owner[key])){if(key==='document'){const index=owner[key].ItemList.findIndex(item=>item.TextId===owner.sourceTarget);if(index>=0)owner.sourceTarget=normalized.ItemList[index].TextId;}owner[key]=normalized;migrated=true;} }
+    catch(error) { tg.log?.('Native ID migration skipped:',key,error.message); }
+  }
+  for(const key of Object.keys(tg.settings.compositions))migrate(tg.settings.compositions,key);
+  for(const draft of Object.values(tg.settings.drafts || {}))if(draft?.document)migrate(draft,'document');
+  if(migrated)tg.save();
   return {
     readSource: async id => (await sample(validId(id))).DispData,
     routes: {
@@ -120,7 +130,7 @@ module.exports = tg => {
       },
       'POST /validate': ctx => { admin(ctx); try { return validate(ctx.body); } catch (error) { throw Object.assign(error, { status: 400 }); } },
       'GET /draft': ctx => { admin(ctx); return {draft:tg.settings.drafts?.[validId(ctx.query.get('key'))] || null}; },
-      'POST /draft': ctx => { admin(ctx); const key=validId(ctx.body.key);tg.settings.drafts ||= {};if(ctx.body.draft){validate(ctx.body.draft.document);tg.settings.drafts[key]=ctx.body.draft;}else delete tg.settings.drafts[key];tg.save();return {ok:true}; },
+      'POST /draft': ctx => { admin(ctx); const key=validId(ctx.body.key);tg.settings.drafts ||= {};if(ctx.body.draft){const draft=structuredClone(ctx.body.draft),index=draft.document.ItemList?.findIndex(item=>item.TextId===draft.sourceTarget);draft.document=validate(draft.document);if(index>=0)draft.sourceTarget=draft.document.ItemList[index].TextId;tg.settings.drafts[key]=draft;}else delete tg.settings.drafts[key];tg.save();return {ok:true}; },
       'POST /save': ctx => { admin(ctx); const id = validId(ctx.body.id); tg.settings.compositions[id] = validate(ctx.body.document); if (typeof ctx.body.name === 'string') tg.settings.names[id] = ctx.body.name.slice(0, 64); tg.save(); return { ok: true }; },
       'POST /delete': ctx => { admin(ctx); delete tg.settings.compositions[validId(ctx.body.id)]; delete tg.settings.names[ctx.body.id]; tg.save(); return { ok: true }; },
       'POST /bundle': ctx => {
@@ -179,7 +189,8 @@ module.exports = tg => {
         const previous = current?.type === 'native' && entry && JSON.stringify(current.document) === JSON.stringify(entry.document) ? entry.document : null;
         let command = doc;
         if (unit.screenContent[doc.LcdIndex]?.type !== 'native') applied.delete(key);
-        if (doc.NewFlag === 1 && previous && previous.BackgroudGif === doc.BackgroudGif) {
+        // Explicit apply always restores the full document. Delta mode is opt-in.
+        if (ctx.body.incremental === true && doc.NewFlag === 1 && previous && previous.BackgroudGif === doc.BackgroudGif) {
           const old = new Map(previous.ItemList.map(item => [item.TextId, item]));
           const removed = previous.ItemList.some(item => !doc.ItemList.some(next => next.TextId === item.TextId));
           const changed = doc.ItemList.filter(item => JSON.stringify(old.get(item.TextId)) !== JSON.stringify(item));
@@ -188,8 +199,14 @@ module.exports = tg => {
         }
         const result = await unit.send(command, true);
         if (result.cancelled) { applied.delete(key); return result; }
-        unit.rememberContent([doc.LcdIndex], { type: 'native', name: ctx.body.name || ctx.body.id || 'Native composition', compositionId: ctx.body.id, document: doc });
-        if (doc.NewFlag === 1) applied.set(key, { document: doc, generation: unit.rt.generation }); else applied.delete(key);
+        let remembered=doc;
+        if(doc.NewFlag===0 && current?.document?.NewFlag===1){
+          const items=new Map(current.document.ItemList.map(item=>[item.TextId,item]));
+          for(const item of doc.ItemList)items.set(item.TextId,item);
+          remembered={...current.document,ItemList:[...items.values()]};
+        }
+        unit.rememberContent([doc.LcdIndex], { type: 'native', name: ctx.body.name || ctx.body.id || 'Native composition', compositionId: ctx.body.id, document: remembered });
+        if (remembered.NewFlag === 1) applied.set(key, { document: remembered, generation: unit.rt.generation }); else applied.delete(key);
         return result;
       },
     },
