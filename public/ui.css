@@ -91,3 +91,22 @@ input:not([type]) { background:var(--field); border:1px solid var(--line); borde
 @media(max-width:700px) { .navigation-links { flex-basis:100%; } .navigation-links button { flex:1; padding:6px; font-size:12px; } #faces { grid-template-columns:repeat(2,minmax(0,1fr)) !important; } .clock-face-preview img { width:100%; } }
 
 #faces .clock-face-pagination { border:0; padding:16px 0 0; }
+
+/* Keep the application sections and their subsections on distinct rows at every width. */
+header .navigation { display:block; flex:1 0 100%; min-width:0; }
+.navigation-primary { display:flex; align-items:center; flex-wrap:wrap; gap:12px 24px; padding-bottom:12px; }
+.navigation-primary h1 { margin-right:4px; }
+.navigation-primary > input { margin-left:auto; flex:0 1 270px; min-width:180px; }
+.navigation-secondary { display:flex; align-items:center; flex-wrap:wrap; gap:10px 24px; border-top:1px solid var(--line); padding-top:10px; }
+.navigation-secondary .navigation-links { flex:1 1 auto; gap:4px; }
+.navigation-secondary .navigation-links button { border-radius:0; border-bottom:2px solid transparent; padding:8px 12px; }
+.navigation-secondary .navigation-links button.on { background:transparent; border-bottom-color:var(--accent); color:var(--ink); }
+.navigation-secondary .navigation-screens { margin-left:auto; }
+@media(max-width:700px) {
+  .navigation-primary { gap:10px; }
+  .navigation-primary > input { flex:1 0 100%; width:100%; min-width:0; }
+  .navigation-secondary { gap:10px; }
+  .navigation-secondary .navigation-links { flex:1 0 100%; }
+  .navigation-secondary .navigation-links button { flex:0 1 auto; padding:8px; }
+  .navigation-secondary .navigation-screens { margin-left:0; }
+}

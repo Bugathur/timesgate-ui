@@ -22,8 +22,14 @@
   const syncScreens = () => screenPicker.querySelectorAll('button').forEach((b, i) => { const checked = document.querySelector('#gate').children[i]?.classList.contains('sel'); b.classList.toggle('primary', checked); b.setAttribute('aria-pressed', String(checked)); });
   new MutationObserver(syncScreens).observe(document.querySelector('#gate'), { subtree: true, attributes: true, attributeFilter: ['class'] }); syncScreens();
   const links = document.createElement('div'); links.className = 'navigation-links'; links.setAttribute('aria-label', 'Разделы текущей группы');
-  nav.append(tabs, select, search, links, screenPicker); header.insertBefore(nav, status);
-  const breadcrumb = document.createElement('p'); breadcrumb.className = 'navigation-caption'; nav.append(breadcrumb);
+  const primary = document.createElement('div'); primary.className = 'navigation-primary';
+  tabs.setAttribute('aria-label', 'Основные разделы');
+  primary.append(header.querySelector('h1'), tabs, search);
+  const secondary = document.createElement('div'); secondary.className = 'navigation-secondary';
+  secondary.setAttribute('role', 'group'); secondary.setAttribute('aria-label', 'Подразделы выбранного раздела');
+  secondary.append(links, select, screenPicker);
+  nav.append(primary, secondary); header.insertBefore(nav, status);
+  const breadcrumb = document.createElement('p'); breadcrumb.className = 'navigation-caption'; secondary.append(breadcrumb);
   let requested = /^#[\w-]+$/.test(location.hash) ? location.hash.slice(1) : localStorage.getItem('tg-navigation') || '';
   let sections = [], active = requested, group = groups[0];
   function category(sec) {
