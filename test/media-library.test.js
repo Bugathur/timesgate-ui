@@ -29,6 +29,10 @@ test('media adapter preserves animation, duplicates, unknown originals and resta
   const reloaded = JSON.parse(execFileSync(process.execPath, ['-e', "console.log(JSON.stringify(require('./media-library').list()))"], { cwd: path.join(__dirname, '..'), encoding: 'utf8' }));
   assert.equal(reloaded.find(x => x.id === asset.id).name, 'Renamed');
   media.remove(unsupported.id); assert.equal(media.list().length, 1);
+  const panoramaFile = path.join(dir,'review.webp');
+  execFileSync(python, ['-c', "from PIL import Image; import sys; Image.new('RGB',(1450,266),'gold').save(sys.argv[1])", panoramaFile]);
+  const panorama = await media.upload(fs.readFileSync(panoramaFile), 'Five-screen review');
+  assert.equal(panorama.status,'decoded'); assert.equal(panorama.width,1450); assert.equal(panorama.height,266);
   execFileSync(python, [path.join(__dirname, 'make-decoder-fixtures.py'), dir]);
   for (const format of [31, 40]) {
     const decoded = await media.upload(fs.readFileSync(path.join(dir, `format${format}.dat`)), `Synthetic ${format}`);

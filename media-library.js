@@ -66,11 +66,12 @@ async function processBytes(bytes, metadata = {}) {
   if (!bytes.length || bytes.length > 20 * 1024 * 1024) throw new Error('Media must be 1 byte to 20 MiB');
   const id = crypto.createHash('sha256').update(bytes).digest('hex'), target = path.join(ROOT, id);
   const decodedFile = path.join(target, 'decoded.json');
-  if (!fs.existsSync(decodedFile)) {
+  const previous = read(decodedFile);
+  if (!fs.existsSync(decodedFile) || (previous?.error === 'Resource exceeds supported decode size' && previous.decoderRevision !== 2)) {
     fs.mkdirSync(target, { recursive: true });
     const source = path.join(target, 'original.dat'); fs.writeFileSync(source, bytes);
     const decoded = await bridge({ op: 'decode', source, target, speed: metadata.speed });
-    write(decodedFile, decoded); // Unsupported originals are retained and explicitly marked.
+    write(decodedFile, { ...decoded, decoderRevision: 2 }); // Unsupported originals are retained and explicitly marked.
   }
   const decoded = read(decodedFile);
   return { id, ...decoded, name: String(metadata.name || metadata.FileName || 'Imported resource').slice(0, 160), source: metadata.source || 'upload', sourceId: metadata.FileId || null,
@@ -89,6 +90,13 @@ async function remote(metadata, imported = false) {
   const sourceId = fileId(metadata.FileId);
   const cached = cache[sourceId];
   if (cached && fs.existsSync(path.join(ROOT, cached.id, 'original.dat'))) {
+    if (cached.error === 'Resource exceeds supported decode size' && cached.decoderRevision !== 2) {
+      const decoded = await processBytes(fs.readFileSync(path.join(ROOT, cached.id, 'original.dat')), { ...cached.metadata, ...metadata });
+      cache[sourceId] = decoded; write(CACHE, cache);
+      if (index[decoded.id]) { index[decoded.id] = { ...index[decoded.id], ...decoded, name: index[decoded.id].name, origins: index[decoded.id].origins }; write(INDEX,index); }
+      if (imported) remember(decoded);
+      return publicAsset(decoded);
+    }
     const entry = { ...cached, name: metadata.FileName || metadata.name || cached.name, author: metadata.UserName || metadata.NickName || cached.author, source: metadata.source || cached.source, galleryId: metadata.GalleryId || cached.galleryId, metadata: { ...cached.metadata, ...metadata } };
     if (imported) remember(entry);
     return publicAsset(entry);

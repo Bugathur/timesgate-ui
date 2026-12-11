@@ -2,6 +2,22 @@ module.exports = tg => {
   const media = require('../../media-library');
   const engine = require('../../engine');
   const clocks = require('../../clock-catalog').createClockCatalog({ cloud: media.cloud, remote: media.remote });
+  const observations = new Map(), observing = new Map();
+  async function cloudObservation(unit) {
+    if (!unit.deviceId) throw new Error('Сначала подключите устройство.');
+    const key = String(unit.deviceId), saved = observations.get(key);
+    if (saved && Date.now() - saved.fetchedAt < 60000) return saved;
+    if (!observing.has(key)) observing.set(key, (async () => {
+      const raw = await media.cloud('Channel/Get5LcdInfoV2', { DeviceId: unit.deviceId, DeviceType: 'LCD' }, false);
+      const result = { source: 'Divoom cloud', fetchedAt: Date.now(), verifiedOnDevice: false, channelType: raw.ChannelType, independenceId: raw.LcdIndependence, collectionClockId: raw.ClockId, collection: null };
+      if (Number(raw.ClockId) > 0) {
+        try { result.collection = await clocks.preview(unit, raw.ClockId); }
+        catch (error) { result.previewError = error.message; }
+      }
+      observations.set(key, result); return result;
+    })());
+    try { return await observing.get(key); } finally { observing.delete(key); }
+  }
   const admin = ctx => { if (!ctx.local) throw Object.assign(new Error('Local network access required'), { status: 403 }); };
   const selections = ctx => {
     const screens = ctx.body.screens;
@@ -46,7 +62,8 @@ module.exports = tg => {
       return result;
     },
     'GET /clock-preview': ctx => clocks.preview(engine.unit(ctx.unit), ctx.query.get('clockId')),
-    'GET /clock-document': ctx => { admin(ctx); return clocks.document(engine.unit(ctx.unit), ctx.query.get('clockId')); },
+    'GET /clock-observation': ctx => cloudObservation(engine.unit(ctx.unit)),
+    'GET /clock-document': ctx => { admin(ctx); return clocks.detail(engine.unit(ctx.unit), ctx.query.get('clockId')); },
     'GET /clock-resources': async ctx => {
       const unit = engine.unit(ctx.unit);
       if (!unit.deviceId) throw new Error('DeviceId required; discover or connect the Times Gate');

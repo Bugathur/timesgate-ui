@@ -66,7 +66,8 @@ def decode(request):
         frames = [bean.get_frame_image(i + 1).convert('RGBA') for i in range(bean.total_frames)]
         delays = [bean.speed] * len(frames)
     width, height = frames[0].size
-    if not 1 <= len(frames) <= 2000 or width > 1024 or height > 1024:
+    # Official five-screen review images are 1450x266, wider than one screen.
+    if not 1 <= len(frames) <= 2000 or width > 2048 or height > 1024 or width * height * len(frames) > 64 * 1024 * 1024:
         raise ValueError('Resource exceeds supported decode size')
     if any(frame.size != (width, height) for frame in frames):
         raise ValueError('Inconsistent frame dimensions')
@@ -117,7 +118,7 @@ def main(request):
         return [dict(id=value.value, name=value.name.replace('_', ' ').title()) for value in GalleryCategory]
     if operation == 'cloud':
         allowed = {'UserLogin', 'GetCategoryFileListV2', 'SearchGalleryV3', 'Cloud/GalleryInfo',
-                   'Channel/StoreClockGetClassify', 'Channel/StoreClockGetList', 'Channel/Get5LcdInfoV2', 'Device/GetClockInfoV3'}
+                   'Channel/StoreClockGetClassify', 'Channel/StoreClockGetList', 'Channel/Get5LcdInfoV2', 'Device/GetClockInfoV3', 'Device/GetClockInfo'}
         if request['command'] not in allowed:
             raise ValueError('Unsupported read-only cloud operation')
         return DivoomSession(Settings(max_retries=1, request_timeout=20)).post_json(request['command'], request.get('body', {}))

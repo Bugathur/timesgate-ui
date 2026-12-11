@@ -54,3 +54,51 @@ References:
 - https://docin.divoom-gz.com/web/#/5/114
 - https://docin.divoom-gz.com/web/#/5/118
 - https://github.com/DivoomDevelop/mcp-divoom-lan/blob/main/resources/timegate/guide.md
+
+## Five-screen collections: the unversioned record is essential (2026-12-11)
+
+The official `DivoomDevelop/timesgate_dail_tool` server uses **Device/GetClockInfo**,
+with ClockId, LcdIndex, LcdIndependence and IsAppCommand. A live anonymous query for
+our DeviceId and ClockId 703 returned fields absent from GetClockInfoV3:
+
+- NameEn: Brilliant Xamas; ClockSubList: **704, 705, 809, 708, 709**, in screen order.
+- ReviewImageUrl: a real **1450×266 WebP panorama**, containing all five screens.
+- Each child query returns its own ItemList and graphic references. Children
+  704/705/708/709 use native digit elements 59/60/61/62 and the same ten-frame
+  128×128 format-26 digit sheet. Those are digit sprites, not an animation whose
+  frame index proves the current time. Child 809 contains the central background,
+  native countdown/weather elements and a separate ten-frame 64×64 icon resource.
+- The earlier AppImageUrl preview is one 128×128 digit image. It was never proof
+  that the full collection has only one available image.
+
+The catalog now prioritizes ReviewImageUrl, preserves ClockSubList, reuses servoom
+and accepts bounded panoramic media. Previously rejected wide previews are decoded
+again from their retained original, without another download. V3 remains a fallback
+for older records. The screen dashboard also displays this real collection preview
+from a cloud read, explicitly separate from the controller's saved assignments.
+
+### Current display versus configuration
+
+Live Channel/GetClockInfo on this 402 returned ClockId 182, LcdIndex 0 and Brightness
+100, both without slot parameters and with the cloud preset id 1007519. It did not
+return the active whole/independent mode. The cloud Get5LcdInfoV2 returned ClockId
+703 **and ChannelType 1** (independent mode), together with preset clock IDs
+182/108/57/240/196. Neither the stored whole-clock ID nor the preset list proves
+what is actually being scanned out. Cloud state can miss local-API changes.
+
+The panorama contains example digits/weather/countdown, **not live pixels from the
+device**. No five cloned thumbnails, simulated live values or controller-history
+entries are presented as verified readback. A reliable 402 active-mode/snapshot
+read remains unresolved. After explicit user approval, exactly one Channel/GetIndex query was sent through
+the shared queue. It returned ReturnCode 0 and identity fields, but **no SelectIndex,
+ChannelType or current-clock data** (ack-only). The queue remained running. The
+initial automatic approval rejection was therefore resolved by explicit permission,
+not bypassed. No display writes or
+repeat visual acceptance tests were performed during this investigation.
+
+Additional primary sources:
+- https://github.com/DivoomDevelop/timesgate_dail_tool/blob/main/server.mjs
+- https://github.com/DivoomDevelop/divoom-wifi-python/blob/main/docs/LAN_CHECKS.md
+
+The Python SDK explicitly records that 402 GetAllConf can acknowledge without
+returning configuration; its successful HTTP/ReturnCode does not establish readback.

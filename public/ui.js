@@ -4,7 +4,29 @@
   const gate = document.querySelector('#gate');
   document.getElementById('showNums').checked=true;applyNums();
   const originalHelp = gate.nextElementSibling; originalHelp.hidden = true;
-  const explanation = document.createElement('p'); explanation.className = 'ui-help'; explanation.textContent = 'Выберите экран, чтобы изменить его содержимое. Здесь показаны назначения, сохранённые контроллером.'; gate.before(explanation);
+  const explanation = document.createElement('p'); explanation.className = 'ui-help'; explanation.textContent = 'Выберите экран для настройки. Назначения контроллера могут отличаться от изображения на часах после изменений в приложении Divoom.'; gate.before(explanation);
+  const observed = document.createElement('div'); observed.className = 'device-content-observation';
+  const observedHeading = document.createElement('h3'); observedHeading.textContent = 'Коллекция в Divoom';
+  const observedNote = document.createElement('p'); observedNote.className = 'hint'; observedNote.setAttribute('role','status');
+  const observedImage = document.createElement('img'); observedImage.hidden = true;
+  const refresh = document.createElement('button'); refresh.textContent = 'Обновить сведения Divoom';
+  observed.append(observedHeading, observedNote, observedImage, refresh); explanation.before(observed);
+  let observedUnit, observationRequest = 0;
+  async function loadObservation() {
+    const request = ++observationRequest, unit = state?.unit;
+    refresh.disabled = true; observedNote.textContent = 'Получаю сведения и оригинальное превью из Divoom…'; observedImage.hidden = true;
+    try {
+      const response = await fetch('/api/gallery/clock-observation' + (unit ? '?unit=' + encodeURIComponent(unit) : ''));
+      const data = await response.json(); if (!response.ok) throw Error(data.error || 'Сведения Divoom недоступны.');
+      if (request !== observationRequest) return;
+      observedHeading.textContent = data.collection?.name || 'Коллекция № ' + data.collectionClockId;
+      observedHeading.translate = false;
+      observedNote.textContent = 'Оригинальное превью коллекции Divoom · получено ' + new Date(data.fetchedAt).toLocaleTimeString('ru-RU') + '. Это пример оформления, не снимок устройства: цифры и погода на превью примерные. Активный режим на часах пока не подтверждён.';
+      if (data.collection?.asset?.previewUrl) { observedImage.src = data.collection.asset.previewUrl; observedImage.alt = 'Оригинальное превью: ' + observedHeading.textContent; observedImage.hidden = false; }
+    } catch (error) { if (request === observationRequest) { observedHeading.textContent = 'Сведения Divoom'; observedNote.textContent = 'Не удалось получить сведения: ' + error.message; } }
+    finally { if (request === observationRequest) refresh.disabled = false; }
+  }
+  refresh.onclick = loadObservation;
   const current = document.createElement('div'); current.className = 'screen-current';
   const title = document.createElement('h3'), summary = document.createElement('p'); summary.className = 'hint';
   const actions = document.createElement('div'); actions.className='screen-actions'; current.append(title, summary, actions); heading.append(current);
@@ -13,7 +35,7 @@
   let state = null;
   function updateCurrent() {
     const screen = TGScreenActions.focused, content = state?.screenContent?.[screen];
-    title.textContent = 'Экран ' + (screen + 1) + ' · ' + TGScreenActions.describe(content); title.translate = false;
+    title.textContent = 'Настройка экрана ' + (screen + 1) + ' · ' + TGScreenActions.describe(content); title.translate = false;
     summary.textContent = state?.automatic?.[screen] ? 'Автоматическое обновление работает на сервере.' : content?.type === 'unchanged' || !content ? 'Контроллер пока не назначал содержимое этому экрану. То, что было на часах до подключения, не считывается.' : 'Изменение этого экрана не затрагивает остальные.';
     actions.replaceChildren();
     if(content?.document) action('Редактировать оформление', async()=>{if(await nativeEditor().openDocument(content,screen))TGNavigation.open('plugin-native');},true);
@@ -28,7 +50,7 @@
     const caption=document.createElement('span'); caption.className='screen-card-caption'; caption.translate=false; button.append(caption);
     button.onclick=()=>{selected=new Set([screen]);drawSel();TGScreenActions.focus(screen);updateCurrent();};
   });
-  onEngineState(next=>{state=next;[...gate.children].forEach((button,screen)=>{const label=TGScreenActions.describe(next.screenContent?.[screen]);button.querySelector('.screen-card-caption').textContent=label+(next.automatic?.[screen]?' · Обновляется':'');button.setAttribute('aria-label','Экран '+(screen+1)+'. '+label);});updateCurrent();});
+  onEngineState(next=>{state=next;[...gate.children].forEach((button,screen)=>{const label=TGScreenActions.describe(next.screenContent?.[screen]);button.querySelector('.screen-card-caption').textContent='В контроллере: '+label+(next.automatic?.[screen]?' · Обновляется':'');button.setAttribute('aria-label','Настройка экрана '+(screen+1)+'. '+label);});updateCurrent();if(observedUnit!==next.unit){observedUnit=next.unit;loadObservation();}});
   selected=new Set([TGScreenActions.focused]); drawSel(); updateCurrent();
   // Legacy renderers keep their existing contract, but choose targets at the send action.
   for(const id of ['sendImg','sendGif','sendText','clearText']) {
