@@ -23,7 +23,11 @@
   primary.append(header.querySelector('h1'), tabs);
   const unitContext = document.createElement('div'); unitContext.className = 'navigation-unit';
   const unitLabel = document.createElement('span');
-  const unitSettings = document.createElement('button'); unitSettings.textContent = 'Подключение'; unitSettings.onclick = () => show('device-connection');
+  const unitSettings = document.createElement('button'); unitSettings.className = 'navigation-connection'; unitSettings.title = 'Открыть настройки подключения'; unitSettings.onclick = () => show('device-connection');
+  const connectionDot = document.createElement('span'); connectionDot.setAttribute('aria-hidden','true');
+  const connectionText = document.createElement('span'); connectionText.setAttribute('role','status'); unitSettings.append(connectionDot,connectionText);
+  const syncConnection = () => { const label=document.querySelector('#statusText').textContent; const state=document.querySelector('#dot').className; if(connectionText.textContent!==label)connectionText.textContent=label; connectionDot.className=state; unitSettings.setAttribute('aria-label',label+'. Открыть настройки подключения'); };
+  new MutationObserver(syncConnection).observe(document.querySelector('#statusText').parentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});syncConnection();
   unitContext.append(unitLabel, document.querySelector('#unitSel'), unitSettings); primary.append(unitContext);
   onEngineState(state => { const unit = state.units?.find(unit => unit.id === state.unit); unitLabel.textContent = unit?.name || 'Устройство не добавлено'; });
   const secondary = document.createElement('div'); secondary.className = 'navigation-secondary';

@@ -517,9 +517,14 @@ async function cmd(payload, quiet) {
   // LocalToken is optional: some firmware demands it, but many devices apply commands without one.
   const body = Number.isFinite(token) ? { ...payload, LocalToken: token } : payload;
   const short = JSON.stringify(payload, (k, v) => k === 'PicData' ? `<${v.length} chars>` : v);
-  const r = await fetch('/api/device', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ unit: unitId, ip, hardware, payload: body }) });
-  const data = await r.json();
+  const requestUnit=unitId; let r,data;
+  try {
+    r = await fetch('/api/device', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ unit: requestUnit, ip, hardware, payload: body }) });
+    data = await r.json();
+  } catch(error) { if(unitId===requestUnit && $('ip').value.trim()===ip)setStatus('err','Could not reach device');throw error; }
+  if(unitId!==requestUnit || $('ip').value.trim()!==ip)return data;
+  if(data.cancelled){setStatus('','Отправка отменена');return data;}
   // "DeviceToken is err" is reported by some firmware even though the command is still applied,
   // so treat it as a warning rather than a failure.
   const tokenWarn = data.error_code === 'DeviceToken is err';
@@ -568,17 +573,20 @@ applyNums();
 drawSel();
 
 // ---------- connection ----------
-$('ip').onchange = () => store.set('ip', $('ip').value.trim());
+$('ip').onchange = () => { store.set('ip', $('ip').value.trim()); setStatus('', 'Не проверено'); };
 $('token').onchange = () => store.set('token', $('token').value.trim());
 $('connect').onclick = async () => {
+  const connectingUnit=unitId, connectingIp=$('ip').value.trim();
   store.set('ip', $('ip').value.trim()); store.set('token', $('token').value.trim());
   setStatus('', 'Connecting…');
   try {
     const c = await cmd({ Command: hardware === 402 ? 'Channel/GetClockInfo' : 'Channel/GetAllConf' });
+    if(unitId!==connectingUnit || $('ip').value.trim()!==connectingIp)return;
     if (c.Brightness !== undefined) { $('bright').value = c.Brightness; $('brightVal').textContent = c.Brightness; }
     if (c.error_code === 0 || c.ReturnCode === 0) fetch('/api/picid/reset', { method: 'POST', body: JSON.stringify({ unit: unitId }) });
     pollEngine();  // a first Connect creates the unit on the server
   } catch (e) {
+    if(unitId!==connectingUnit || $('ip').value.trim()!==connectingIp)return;
     if (e.message === 'no ip') setStatus('', 'Not connected');
     else setStatus('err', 'Could not reach device');
   }
@@ -615,6 +623,7 @@ async function unitCall(body) {
   return d;
 }
 function selectUnit(id, u = unitsList.find(x => x.id === id)) {
+  setStatus('', 'Не проверено');
   unitId = id; store.set('unit', id);
   if (u) {
     if (u.ip) { $('ip').value = u.ip; store.set('ip', u.ip); }

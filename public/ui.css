@@ -146,3 +146,5 @@ header .navigation { display:block; flex:1 0 100%; min-width:0; }
 
 .gallery-added { border-color:var(--accent); }
 .gallery-added-label { color:var(--accent); font-size:12px; font-weight:600; }
+
+.navigation-unit .navigation-connection { display:inline-flex; align-items:center; gap:7px; color:var(--ink); }
