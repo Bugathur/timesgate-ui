@@ -1,0 +1,25 @@
+{
+  "sites": [
+    {
+      "domain": "portal.example.test",
+      "name": "Portal"
+    },
+    {
+      "domain": "store.example.test",
+      "name": "Store"
+    },
+    {
+      "domain": "support.example.test",
+      "name": "Support"
+    },
+    {
+      "domain": "blog.example.test",
+      "name": "Blog"
+    },
+    {
+      "domain": "jira.example.test",
+      "name": "Jira",
+      "jira": true
+    }
+  ]
+}

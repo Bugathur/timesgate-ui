@@ -36,7 +36,10 @@ module.exports = tg => {
     for(const item of engine.units())engine.unit(item.id).screenContent?.forEach((content,screen)=>{if(content.assetId===id||matches(content.document?.BackgroudGif))uses.push(item.name+', экран '+(screen+1));});
     return uses;
   }
-  return { routes: {
+  const sync = require('../../gallery-sync').createSync(tg,media,engine);
+  return { stop:sync.stop, routes: {
+    'GET /sync': ctx => {admin(ctx);return sync.status();},
+    'POST /sync': ctx => {admin(ctx);return sync.configure(ctx.body);},
     'GET /categories': () => media.bridge({ op: 'categories' }),
     'GET /account': () => media.accountState(),
     'POST /login': ctx => { admin(ctx); return media.connect(ctx.body.email, ctx.body.password, ctx.body.md5); },

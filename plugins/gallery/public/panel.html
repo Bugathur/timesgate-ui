@@ -1,5 +1,25 @@
 <link rel="stylesheet" href="/plugins/gallery/gallery.css">
 <div class="gallery-toolbar"><div class="gallery-tabs" role="tablist" aria-label="Графика"><button id="gallery-local-tab" role="tab" aria-selected="true" aria-controls="gallery-local">Моя библиотека</button><button id="gallery-cloud-tab" role="tab" aria-selected="false" aria-controls="gallery-cloud">Каталог Divoom</button></div><label class="gallery-upload-button">＋ Загрузить файл<input type="file" id="gallery-upload" accept="image/*,.dat,.bin" multiple></label></div>
+<details class="gallery-account" id="gallery-manage"><summary>Загрузка всей коллекции и случайные заставки</summary>
+<p id="gallery-progress" class="hint" role="status"></p>
+<div class="row"><button id="gallery-start">Загрузить / продолжить</button><button id="gallery-pause">Пауза</button><button id="gallery-refresh">Обновить список</button></div>
+<p class="hint">Сначала загружаются анимации 128×128, затем остальные форматы. Повторы пропускаются. Пауза сохранит текущую страницу.</p>
+<div class="gallery-options">
+<label><input id="gallery-daily" type="checkbox"> Обновлять ежедневно</label>
+<label>Лимит, ГиБ (0 без лимита)<input id="gallery-maxGiB" type="number" min="0"></label>
+<label><input id="gallery-rotation" type="checkbox"> Случайные заставки</label>
+<label><input id="gallery-favoritesOnly" type="checkbox"> Только избранные</label>
+<label>Мин. интервал, с<input id="gallery-every" type="number" min="15"></label>
+<label>Случайная добавка до, с<input id="gallery-jitter" type="number" min="0" max="86400"></label>
+<label>Показ, с<input id="gallery-seconds" type="number" min="2" max="120"></label>
+<label>Не повторять последние<input id="gallery-avoid" type="number" min="0" max="500"></label>
+<label>Длина GIF, с (0 любая)<input id="gallery-maxDuration" type="number" min="0"></label>
+</div>
+<p>Экраны для заставок</p><div id="gallery-slots" class="row"></div>
+<p class="hint">Заставки временно заменяют одну из пяти панелей мониторинга. Важные уведомления остаются видимыми.</p>
+<details><summary>Исключить категории из загрузки и показа</summary><div id="gallery-skip" class="gallery-options"></div></details>
+<button class="primary" id="gallery-save">Сохранить настройки</button>
+</details>
 <div id="gallery-pick-context" class="gallery-notice" hidden><strong>Выберите фон для открытого оформления</strong><button id="gallery-pick-cancel">Вернуться в редактор</button></div>
 <div id="gallery-status" role="status" class="gallery-notice" hidden></div>
 <div id="gallery-local" role="tabpanel" aria-labelledby="gallery-local-tab"><div class="gallery-library-toolbar"><label class="gallery-library-search">Найти в библиотеке<input id="gallery-local-search" type="search" placeholder="Название или автор"></label></div><div id="gallery-library" class="gallery-grid"></div></div>

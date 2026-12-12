@@ -109,6 +109,22 @@ def decode(request):
 
 def main(request):
     operation = request['op']
+    if operation == 'square':
+        target = Path(request['target'])
+        meta = json.loads((target / 'decoded.json').read_text())
+        frames = []
+        for i in range(meta['frames']):
+            with Image.open(target / 'frames' / f'{i:05d}.png') as image:
+                rgb = image.convert('RGBA')
+                ratio = 128 / max(rgb.size)
+                scaled = rgb.resize(tuple(max(1, round(d * ratio)) for d in rgb.size), Image.Resampling.NEAREST)
+                tile = Image.new('RGB', (128, 128))
+                tile.paste(scaled, ((128-scaled.width)//2, (128-scaled.height)//2), scaled)
+                frames.append(tile.convert('P', palette=Image.Palette.ADAPTIVE))
+        frames[0].save(target / 'square.tmp', format='GIF', save_all=True, append_images=frames[1:],
+                       duration=meta['durations'], loop=0, disposal=2, optimize=False)
+        (target / 'square.tmp').replace(target / 'square.gif')
+        return True
     if operation == 'decode':
         try:
             return decode(request)

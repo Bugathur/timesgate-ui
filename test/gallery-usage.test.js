@@ -11,8 +11,8 @@ test('gallery deletion checks persisted compositions even when the editor plugin
   const routes=require('../plugins/gallery/server')({}).routes;
   const read=()=>routes['GET /usage']({local:true,query:new URLSearchParams({id})});const remove=()=>routes['POST /delete']({local:true,body:{id}});
   assert.deepEqual(read(),{uses:[]});remove();assert.equal(removed,1);
-  fs.writeFileSync(nativeFile,JSON.stringify({names:{panel:'Радар'},compositions:{panel:{BackgroudGif:'http://192.168.1.75:47802/uploads/library/'+id+'/image.gif'}}}));
+  fs.writeFileSync(nativeFile,JSON.stringify({names:{panel:'Радар'},compositions:{panel:{BackgroudGif:'http://192.0.2.10:47802/uploads/library/'+id+'/image.gif'}}}));
   assert.match(read().uses[0],/Радар/);assert.throws(remove,error=>error.status===409);assert.equal(removed,1);
-  fs.writeFileSync(nativeFile,JSON.stringify({drafts:{browser:{name:'Черновик',document:{BackgroudGif:'http://192.168.1.75/uploads/library/'+id+'/image.gif'}}}}));assert.match(read().uses[0],/черновик/);assert.throws(remove,error=>error.status===409);
+  fs.writeFileSync(nativeFile,JSON.stringify({drafts:{browser:{name:'Черновик',document:{BackgroudGif:'http://192.0.2.10/uploads/library/'+id+'/image.gif'}}}}));assert.match(read().uses[0],/черновик/);assert.throws(remove,error=>error.status===409);
   fs.writeFileSync(nativeFile,'{}');screenContent[3]={type:'image',assetId:id};assert.match(read().uses[0],/экран 4/);assert.throws(remove,error=>error.status===409);
 });

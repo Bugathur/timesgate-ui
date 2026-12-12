@@ -8,7 +8,7 @@ test('native documents diff TextIds independently and portable bundles retain lo
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timesgate-native-'));
   process.env.TG_MEDIA_UPLOAD_DIR = dir;
   process.env.TG_STATE_FILE = path.join(dir, 'engine.json');
-  process.env.TG_RESOURCE_BASE_URL = 'http://192.168.1.75:47802';
+  process.env.TG_RESOURCE_BASE_URL = 'http://192.0.2.10:47802';
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const commands = [];
   let cancelled = false;

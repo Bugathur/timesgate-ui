@@ -1,0 +1,11 @@
+{
+  "id": "host-resources",
+  "name": "Ресурсы хостов",
+  "description": "Загрузка CPU, RAM, GPU и видеопамяти по хостам",
+  "version": "1.0.0",
+  "panel": "panel.html",
+  "scripts": [
+    "panel.js"
+  ],
+  "order": 4
+}

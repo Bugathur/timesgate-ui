@@ -1,0 +1,11 @@
+{
+  "id": "calendar",
+  "name": "Google Calendar",
+  "description": "Ближайшие встречи из выбранных календарей",
+  "version": "1.0.0",
+  "panel": "panel.html",
+  "scripts": [
+    "panel.js"
+  ],
+  "order": 3
+}

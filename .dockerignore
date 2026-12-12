@@ -9,3 +9,17 @@ runtime
 .env
 **/__pycache__
 **/*.pyc
+.env.*
+.aws
+credentials
+secrets
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.ics
+**/*.local.json
+**/monitoring.json
+compose.override.y*ml
+docs/install-*.txt
+docs/dashboard-plan.md

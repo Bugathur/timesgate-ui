@@ -33,7 +33,7 @@ test('HTTP sources share polling/cache, extract and format without disclosing se
 test('editor recovery drafts survive plugin reinitialization without appearing in general configuration', () => {
   const tg={settings:{},save(){}};
   const first=plugin(tg),key='browser-one';
-  const document={Command:'Draw/SendHttpItemList',LcdIndex:2,NewFlag:1,BackgroudGif:'http://192.168.1.75/bg.gif',ItemList:[]};
+  const document={Command:'Draw/SendHttpItemList',LcdIndex:2,NewFlag:1,BackgroudGif:'http://192.0.2.10/bg.gif',ItemList:[]};
   const draft={document,name:'Не потерять',sourceDirty:true,fields:{'native-source-headers':'{"Authorization":"server-secret"}'}};
   first.routes['POST /draft']({local:true,body:{key,draft}});
   const restarted=plugin(tg);

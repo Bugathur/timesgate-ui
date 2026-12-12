@@ -117,6 +117,10 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
     if (url.pathname === '/health' && req.method === 'GET') return sendJson(res, 200, { ok: true });
+    if (/^\/api\/[a-z-]+\/preview\.gif$/.test(url.pathname) && url.searchParams.has('v')) {
+      const device = engine.units().find(u => u.ip === req.socket.remoteAddress.replace(/^::ffff:/,''));
+      if (device) res.once('finish', () => console.log(JSON.stringify({ unit:device.id, downloaded:url.pathname, status:res.statusCode })));
+    }
     // Plugins: the manager at /api/plugins/…, and each plugin's own routes at /api/<id>/…
     if (url.pathname === '/api/plugins' || url.pathname.startsWith('/api/plugins/')) return await plugins.manage(req, res, url);
     if (await plugins.route(req, res, url)) return;

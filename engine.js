@@ -45,6 +45,10 @@ function hsv(h, s, v) {
 }
 const hex = rgb => '#' + rgb.map(c => c.toString(16).padStart(2, '0')).join('');
 
+function gifCommand(screen, url) {
+  return { Command: 'Device/PlayGif', LcdArray: [0,1,2,3,4].map(i => Number(i === screen)), FileName: [url] };
+}
+
 // ---------- one Times Gate ----------
 class Unit {
   constructor(data) {
@@ -67,7 +71,7 @@ class Unit {
     if (this.outputPaused && this.ip) transport.pause(this.ip);
     // Not saved: counters, timers and what's on the screens right now.
     Object.defineProperty(this, 'rt', { enumerable: false, value: {
-      picId: null, picReset: null, sent: {}, running: null, pending: new Map(), generation: 0, lastSent: {}, lastRendered: {}, renderTimers: new Map(), deferred: new Map(), edgeTimer: null,
+      picId: null, picReset: null, sent: {}, urgent: {}, overlay: null, running: null, pending: new Map(), generation: 0, lastSent: {}, lastRendered: {}, renderTimers: new Map(), deferred: new Map(), edgeTimer: null,
       tmEnd: null, tmRepeat: null, tmShown: false, showTimer: null, showBusy: false, showBeat: 0,
     } });
   }
@@ -119,6 +123,7 @@ class Unit {
     if (c === 'Channel/SetBrightness') { this.brightness = Number(p.Brightness); save(); }
     if (c === 'Channel/OnOffScreen') { this.screenOn = p.OnOff === 1; save(); }
     if (c === 'Channel/SetRGBInfo') {
+      rt.lightRevision = (rt.lightRevision || 0) + 1;
       this.stopLightShow();
       host.pageCommand(p, this.id);
       if (p.SelectLightIndex === 1) { const { LocalToken, ...edge } = p; this.edge = edge; save(); this.cancelEdgeAlert(); }
@@ -143,9 +148,52 @@ class Unit {
   }
   resetPicId() { this.rt.picId = null; }
 
+  // Temporary gallery content never owns a slot. The next live render restores
+  // the latest data even if its key hasn't changed since the overlay began.
+  endOverlay(restore = true) {
+    const active = this.rt.overlay;
+    if (!active) return;
+    clearTimeout(active.timer);
+    this.rt.overlay = null;
+    const { screen, owner } = active;
+    delete this.rt.sent[screen];
+    if (restore && this.assignments[screen] === owner && this.automatic[screen]) {
+      for (const key of ['send:'+owner,'render:'+owner]) {
+        clearTimeout(this.rt.deferred.get(key));
+        this.rt.deferred.delete(key);
+      }
+      delete this.rt.lastSent[owner];
+      delete this.rt.lastRendered[owner];
+      return this.update(owner);
+    }
+  }
+  async showOverlay(screen, url, ms) {
+    const rt = this.rt, owner = this.assignments[screen];
+    if (this.hardware !== 402 || !this.screenOn || !owner || !this.automatic[screen] ||
+        rt.urgent[screen] || rt.overlay || !(screen in rt.sent) || transport.status(this.ip).paused) return false;
+    const active = rt.overlay = { screen, owner };
+    const valid = () => rt.overlay === active && this.assignments[screen] === owner &&
+      this.automatic[screen] && !rt.urgent[screen];
+    try {
+      const result = await this.rawSend(gifCommand(screen, url), valid);
+      if (result.cancelled || !valid()) return false;
+      active.timer = setTimeout(() => this.endOverlay(), ms);
+      return true;
+    } finally {
+      if (!active.timer && rt.overlay === active) this.endOverlay(false);
+    }
+  }
+
   // Upload per-screen frame loops. jobs: [{ screen, frames: [canvas], x?, speed? }] (a job's own speed
   // overrides the shared one). One lane operation holds all frames until completion or cancellation.
   async sendScreens(jobs, speed, valid = () => true) {
+    if (this.hardware === 402 && jobs.some(j => j.gifUrl)) {
+      for (const j of jobs.filter(j => j.gifUrl)) {
+        if (!valid() || (await this.send(gifCommand(j.screen, j.gifUrl), false, valid)).cancelled) return false;
+      }
+      jobs = jobs.filter(j => !j.gifUrl);
+      if (!jobs.length) return true;
+    }
     if (jobs.some(j => !Array.isArray(j.frames) || !j.frames.length || j.frames.length > 40)) throw new Error('Animations require 1–40 frames');
     if (this.noise) { this.noise = false; save(); await this.rawSend({ Command: 'Tools/SetNoiseStatus', NoiseStatus: 0 }); }
     const ids = {};
@@ -185,7 +233,7 @@ class Unit {
         const generation = rt.generation;
         const valid = () => rt.generation === generation && this.assignments.includes(id);
         try {
-          const { speed, parts } = await host.render(id, this.id);
+          const { speed, parts, edgeColor } = await host.render(id, this.id);
           rt.lastRendered[id] = Date.now();
           // A one-tile plugin can occupy any slot; fixed multi-screen layouts retain their indices.
           const allJobs = parts.flatMap(p => p.jobs);
@@ -193,9 +241,28 @@ class Unit {
             parts[0].jobs = this.assignments.flatMap((owner, screen) => owner === id ? [{ ...allJobs[0], screen }] : []);
           }
           if (!valid()) continue;
-          const changed = parts.flatMap(p => p.jobs.filter(j => this.assignments[j.screen] === id && (job.once || this.automatic[j.screen]) && rt.sent[j.screen] !== p.key)
+          if (edgeColor !== undefined) await this.syncThemeEdge(edgeColor, valid);
+          if (!valid()) continue;
+          for (const { jobs } of parts) for (const j of jobs) {
+            if (this.assignments[j.screen] !== id) continue;
+            rt.urgent[j.screen] = !!j.urgent;
+            if (rt.overlay?.screen === j.screen && (j.urgent || job.once)) {
+              this.endOverlay(false);
+              delete rt.lastSent[id];
+            }
+          }
+          const changed = parts.flatMap(p => p.jobs.filter(j => rt.overlay?.screen !== j.screen && this.assignments[j.screen] === id && (job.once || this.automatic[j.screen]) && rt.sent[j.screen] !== p.key)
             .map(j => ({ ...j, key: p.key })));
-          const sendWait = (rt.lastSent[id] || 0) + (this.timings[id]?.sendEveryMs || 10000) - Date.now();
+          // Keep the existing loop running if a new one would be interrupted by the gallery.
+          // Initial loads, restores and urgent or manual requests must always pass.
+          if (!job.once && changed.length===1 && changed[0].cycleMs && !changed[0].urgent &&
+              rt.nextOverlay?.screen===changed[0].screen && changed[0].screen in rt.sent) {
+            const until = rt.nextOverlay.at-Date.now();
+            if (until>=-1000 && until<changed[0].cycleMs) continue;
+          }
+          // Let each resource page play before replacing the entire loop.
+          const minimum = Math.max(this.timings[id]?.sendEveryMs || 10000, ...changed.map(j=>j.cycleMs || 0));
+          const sendWait = (rt.lastSent[id] || 0) + minimum - Date.now();
           if (changed.length && !job.once && sendWait > 0) {
             const key = 'send:' + id;
             if (!rt.deferred.has(key)) rt.deferred.set(key, setTimeout(() => { rt.deferred.delete(key); this.update(id); }, sendWait));
@@ -227,6 +294,8 @@ class Unit {
   assign(id, screens = [0, 1, 2, 3, 4], automatic = true, replace = false) {
     if (!Array.isArray(screens) || screens.some(screen => !Number.isInteger(screen) || screen < 0 || screen > 4)) throw new Error('Invalid screen selection');
     const old = new Set(this.assignments.filter(Boolean));
+    const active = this.rt.overlay;
+    if (active && (screens.includes(active.screen) || (replace && active.owner === id))) this.endOverlay(false);
     if (replace && id) for (let screen = 0; screen < 5; screen++) {
       if (this.assignments[screen] === id && !screens.includes(screen)) {
         this.assignments[screen] = null; this.automatic[screen] = false;
@@ -255,6 +324,45 @@ class Unit {
     let err = null;
     await this.update(what, true, e => { err = e; });
     if (err) throw err;
+  }
+
+  // The edge is shared by all five screens. Only a change of the global
+  // accent takes ownership again after the user manually selects a light.
+  async syncThemeEdge(color, valid) {
+    const rt = this.rt;
+    if (!color) { delete rt.themeEdge; return; }
+    if (!/^#[a-f0-9]{6}$/i.test(color) || rt.themeEdge === color) return;
+    const revision = rt.lightRevision;
+    const current = () => valid() && this.screenOn && !rt.edgeTimer && !this.lightShow &&
+      revision === rt.lightRevision;
+    if (!current()) return;
+    const info = await this.rawSend({Command:'Channel/GetRGBInfo'}, current);
+    if (info.cancelled || !current()) return;
+    const list = info.LightList?.map(zone => ({...zone}));
+    if (!list?.[1] || !Number.isFinite(info.Brightness)) {
+      log(this.label, 'Missing RGB settings, leaving lights unchanged');
+      rt.themeEdge = color;
+      return;
+    }
+    const solid = { SelectEffect:4, Color:color, ColorCycle:0 };
+    const command = {
+      Command:'Channel/SetRGBInfo', SelectLightIndex:1, OnOff:1,
+      Brightness:info.Brightness, KeyOnOff:info.KeyOnOff, Color:color, ColorCycle:0,
+      LightList:list,
+    };
+    // Firmware 402 reports only the effect per zone, and the selected
+    // zone's colour and cycle at the top level.
+    const edge = info.SelectLightIndex === 1 ? info : list[1];
+    const alreadySet = info.OnOff === 1 && list[1].SelectEffect === 4 &&
+      edge.Color?.toLowerCase() === color.toLowerCase() && edge.ColorCycle === 0;
+    list[1] = solid;
+    if (!alreadySet) {
+      const reply = await this.rawSend(command, current);
+      if (reply.cancelled || !current()) return;
+    }
+    rt.themeEdge = color;
+    this.edge = command;
+    save();
   }
 
   // ----- alerts -----
@@ -348,6 +456,7 @@ class Unit {
 
   // Stop everything running for this unit (it's being removed).
   shutdown() {
+    this.endOverlay(false);
     this.rt.generation++; this.rt.pending.clear();
     for (const timer of this.rt.deferred.values()) clearTimeout(timer);
     this.rt.deferred.clear();

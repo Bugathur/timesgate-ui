@@ -20,7 +20,9 @@
     "@napi-rs/canvas": "^1.0.9",
     "better-sqlite3": "12.11.1",
     "gifenc": "^1.0.3",
-    "node-hid": "^3.4.0"
+    "ipaddr.js": "2.5.0",
+    "node-hid": "^3.4.0",
+    "node-ical": "0.27.7"
   },
   "allowScripts": {
     "better-sqlite3@12.11.1": true

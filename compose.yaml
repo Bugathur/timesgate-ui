@@ -5,6 +5,7 @@ services:
     network_mode: host
     environment:
       PORT: '47802'
+      TZ: '${TZ:-Europe/Moscow}'
       TG_BIND_ADDRESS: '${TG_BIND_ADDRESS:-127.0.0.1}'
       TG_DEVICE_ENABLED: '${TG_DEVICE_ENABLED:-0}'
       TG_DEVICE_GAP_MS: '${TG_DEVICE_GAP_MS:-1000}'

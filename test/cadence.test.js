@@ -12,13 +12,15 @@ transport.send = async (_, __, payload, ___, valid) => { if ((!valid || valid())
 const engine = require('../engine');
 const canvas = require('@napi-rs/canvas').createCanvas(128, 128);
 let metric = 1, renders = 0;
+test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
 engine.init({ states: () => ({}), live() {}, pageCommand() {}, hasFeed: () => true,
-  render: async () => { renders++; return { speed: 100, parts: [{ key: String(metric), jobs: [{ screen: 0, frames: [canvas] }] }] }; },
+  render: async id => { if(id==='resources') return {parts:[{key:metric,jobs:[{screen:0,frames:[canvas],cycleMs:45000}]}]};
+    renders++; return { speed: 100, parts: [{ key: String(metric), jobs: [{ screen: 0, frames: [canvas] }] }] }; },
 });
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 test('render and send cadences coalesce metrics, send latest and cancel removed ownership', async t => {
   const u = engine.addUnit({ ip: '127.0.0.3', hardware: 402 });
-  t.after(() => { u.shutdown(); fs.rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => u.shutdown());
   u.timings.metric = { renderEveryMs: 40, sendEveryMs: 180 };
   u.assign('metric', [2]); await u.rt.running;
   assert.equal(sent.length, 1); assert.equal(u.rt.sent[2], '1');
@@ -37,4 +39,18 @@ test('render and send cadences coalesce metrics, send latest and cancel removed 
   await wait(220);
   assert.equal(sent.length, before, 'removed screen has no deferred sends');
   assert.equal(u.rt.renderTimers.size, 0);
+});
+
+test('resource data cannot restart the host loop before the final slide',async t=>{
+  const u = engine.addUnit({ ip: '127.0.0.4', hardware: 402 });
+  t.after(() => u.shutdown());
+  metric='first';
+  u.timings.resources={sendEveryMs:1000};
+  u.assign('resources',[3]);await u.rt.running;
+  u.rt.lastSent.resources=Date.now()-40000;
+  metric='second';await u.update('resources');
+  assert.equal(u.rt.sent[3],'first');
+  u.rt.lastSent.resources=Date.now()-46000;
+  metric='latest';await u.update('resources');
+  assert.equal(u.rt.sent[3],'latest');
 });

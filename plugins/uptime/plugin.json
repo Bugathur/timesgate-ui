@@ -1,0 +1,11 @@
+{
+  "id": "uptime",
+  "name": "Сайты",
+  "description": "Доступность пяти сайтов и история проверок за сутки",
+  "version": "1.0.0",
+  "panel": "panel.html",
+  "scripts": [
+    "panel.js"
+  ],
+  "order": 1
+}

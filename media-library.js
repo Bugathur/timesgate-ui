@@ -12,6 +12,59 @@ const read = (file, fallback = {}) => { try { return JSON.parse(fs.readFileSync(
 const write = (file, value) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.tmp', JSON.stringify(value, null, 2), { mode: 0o600 }); fs.renameSync(file + '.tmp', file); };
 fs.mkdirSync(ROOT, { recursive: true });
 let index = read(INDEX), cache = read(CACHE), account = read(ACCOUNT);
+// Batch imports use a separate indexed store. Rewriting both legacy JSON
+// files for every image would make a full gallery scan quadratic.
+const bulkFile = path.join(DATA,'gallery-assets.sqlite');
+let bulk;
+function storage() {
+  if (!bulk) {
+    fs.mkdirSync(DATA,{recursive:true});
+    bulk = new (require('better-sqlite3'))(bulkFile);
+    bulk.exec('CREATE TABLE IF NOT EXISTS assets(id TEXT PRIMARY KEY, entry TEXT NOT NULL)');
+  }
+  return bulk;
+}
+const sources = new Map(), bulkIds = new Set();
+function saveManual() {
+  write(INDEX,Object.fromEntries(Object.entries(index).filter(([id])=>!bulkIds.has(id))));
+}
+function register(entry) {
+  for (const origin of entry.origins || [entry]) if (origin.sourceId) sources.set(origin.sourceId,entry.id);
+}
+if (fs.existsSync(bulkFile)) for (const row of storage().prepare('SELECT entry FROM assets').iterate()) {
+  const entry=JSON.parse(row.entry);
+  index[entry.id]=entry; bulkIds.add(entry.id);
+}
+Object.values(index).forEach(register);
+function known(source) { return sources.has(source); }
+function persist(entry, batch=false) {
+  if (batch || bulkIds.has(entry.id)) {
+    storage().prepare('INSERT OR REPLACE INTO assets VALUES(?,?)').run(entry.id,JSON.stringify(entry));
+    bulkIds.add(entry.id);
+  } else saveManual();
+  register(entry);
+}
+async function diskUsage(id) {
+  const walk = async dir => {
+    let n=0;
+    for (const e of await fs.promises.readdir(dir,{withFileTypes:true})) {
+      const file=path.join(dir,e.name);
+      if (e.isDirectory()) n+=await walk(file);
+      if (e.isFile()) n+=(await fs.promises.stat(file)).blocks*512;
+    }
+    return n;
+  };
+  if (id) get(id);
+  return walk(id ? path.join(ROOT,id) : ROOT);
+}
+function animations() { return Object.values(index).filter(a=>a.frames>1 && a.status==='decoded'); }
+async function playbackUrl(id) {
+  const asset=get(id);
+  if (asset.width===128 && asset.height===128) return deviceUrl(asset.gifUrl);
+  const target=path.join(ROOT,id);
+  if (!fs.existsSync(path.join(target,'square.gif'))) await bridge({op:'square',target});
+  return deviceUrl(mediaUrl(id,'square.gif'));
+}
 const jobs = new Map(), pages = new Map();
 let workerTail = Promise.resolve(), cloudTail = Promise.resolve(), cloudEnded = 0, cooldown = 0, workerCount = 0;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -77,28 +130,28 @@ async function processBytes(bytes, metadata = {}) {
   return { id, ...decoded, name: String(metadata.name || metadata.FileName || 'Imported resource').slice(0, 160), source: metadata.source || 'upload', sourceId: metadata.FileId || null,
     galleryId: metadata.GalleryId || null, author: metadata.UserName || metadata.NickName || null, metadata, importedAt: new Date().toISOString() };
 }
-function remember(entry) {
+function remember(entry, batch=false) {
   const origin = { source: entry.source, sourceId: entry.sourceId, galleryId: entry.galleryId, author: entry.author, metadata: entry.metadata };
   if (!index[entry.id]) index[entry.id] = { ...entry, origins: [origin] };
   else {
     const existing = index[entry.id]; existing.origins ||= [{ source: existing.source, sourceId: existing.sourceId, galleryId: existing.galleryId, author: existing.author, metadata: existing.metadata }];
     if (!existing.origins.some(item => item.sourceId === origin.sourceId && item.galleryId === origin.galleryId && item.source === origin.source)) existing.origins.push(origin);
   }
-  write(INDEX, index);
+  persist(index[entry.id],batch);
 }
 async function remote(metadata, imported = false) {
   const sourceId = fileId(metadata.FileId);
-  const cached = cache[sourceId];
+  const cached = cache[sourceId] || index[sources.get(sourceId)];
   if (cached && fs.existsSync(path.join(ROOT, cached.id, 'original.dat'))) {
     if (cached.error === 'Resource exceeds supported decode size' && cached.decoderRevision !== 2) {
       const decoded = await processBytes(fs.readFileSync(path.join(ROOT, cached.id, 'original.dat')), { ...cached.metadata, ...metadata });
       cache[sourceId] = decoded; write(CACHE, cache);
-      if (index[decoded.id]) { index[decoded.id] = { ...index[decoded.id], ...decoded, name: index[decoded.id].name, origins: index[decoded.id].origins }; write(INDEX,index); }
+      if (index[decoded.id]) { index[decoded.id] = { ...index[decoded.id], ...decoded, name: index[decoded.id].name, origins: index[decoded.id].origins }; persist(index[decoded.id]); }
       if (imported) remember(decoded);
       return publicAsset(decoded);
     }
     const entry = { ...cached, name: metadata.FileName || metadata.name || cached.name, author: metadata.UserName || metadata.NickName || cached.author, source: metadata.source || cached.source, galleryId: metadata.GalleryId || cached.galleryId, metadata: { ...cached.metadata, ...metadata } };
-    if (imported) remember(entry);
+    if (imported) remember(entry, imported==='sync');
     return publicAsset(entry);
   }
   if (!jobs.has(sourceId)) jobs.set(sourceId, (async () => {
@@ -107,18 +160,20 @@ async function remote(metadata, imported = false) {
     const chunks = []; let size = 0;
     for await (const chunk of response.body) { size += chunk.length; if (size > 20 * 1024 * 1024) throw new Error('Resource exceeds 20 MiB'); chunks.push(chunk); }
     const entry = await processBytes(Buffer.concat(chunks), { ...metadata, source: metadata.source || 'divoom-gallery' });
-    cache[sourceId] = entry; write(CACHE, cache); return entry;
+    if (imported!=='sync') { cache[sourceId] = entry; write(CACHE, cache); }
+    return entry;
   })());
   let entry;
   try { entry = await jobs.get(sourceId); } finally { jobs.delete(sourceId); }
-  if (imported) remember(entry);
-  return publicAsset(entry);
+  const duplicate = !!index[entry.id];
+  if (imported) remember(entry, imported==='sync');
+  return imported==='sync' ? { ...publicAsset(entry), duplicate } : publicAsset(entry);
 }
 async function upload(bytes, name) { const asset = await processBytes(bytes, { name, source: 'upload' }); remember(asset); return get(asset.id); }
 function get(id) { if (!/^[a-f0-9]{64}$/.test(id || '') || !index[id]) throw new Error('Unknown library resource'); return publicAsset(index[id]); }
 function list() { return Object.values(index).map(publicAsset).sort((a, b) => b.importedAt.localeCompare(a.importedAt)); }
-function rename(id, name) { get(id); index[id].name = String(name || '').trim().slice(0, 160) || index[id].name; write(INDEX, index); return get(id); }
-function remove(id) { get(id); delete index[id]; for (const [source, entry] of Object.entries(cache)) if (entry.id === id) delete cache[source]; write(INDEX, index); write(CACHE, cache); fs.rmSync(path.join(ROOT, id), { recursive: true, force: true }); }
+function rename(id, name) { get(id); index[id].name = String(name || '').trim().slice(0, 160) || index[id].name; persist(index[id]); return get(id); }
+function remove(id) { get(id); delete index[id]; bulkIds.delete(id); bulk?.prepare('DELETE FROM assets WHERE id=?').run(id); for(const [k,v] of sources) if(v===id)sources.delete(k); for (const [source, entry] of Object.entries(cache)) if (entry.id === id) delete cache[source]; saveManual(); write(CACHE, cache); fs.rmSync(path.join(ROOT, id), { recursive: true, force: true }); }
 async function frames(id) {
   const asset = get(id); if (asset.status !== 'decoded') throw new Error('Resource cannot be decoded: ' + asset.error);
   const { loadImage } = require('@napi-rs/canvas');
@@ -141,6 +196,7 @@ async function browse(query) {
   if (!response || Date.now() - response.at >= 60000) {
     response = { at: Date.now(), data: await cloud(command, body) };
     pages.set(key, response);
+    if(pages.size>128) pages.delete(pages.keys().next().value);
   }
   const data = response.data;
   const raw = (data.FileList?.length ? data.FileList : data.CategoryFileList) || [];
@@ -160,4 +216,4 @@ function deviceUrl(relative) {
   if (!base) throw new Error('Configure TG_RESOURCE_BASE_URL with the server LAN HTTP address');
   return base.replace(/\/$/, '') + relative;
 }
-module.exports = { bridge, cloud, remote, upload, get, list, rename, remove, frames, browse, connect, disconnect, accountState, deviceUrl };
+module.exports = { known, animations, playbackUrl, diskUsage, bridge, cloud, remote, upload, get, list, rename, remove, frames, browse, connect, disconnect, accountState, deviceUrl };

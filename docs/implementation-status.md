@@ -1,6 +1,6 @@
 # Active implementation scope and evidence
 
-The active goal includes the original TimesGate Controller / Hardware 402 requirements and the added Divoom Gallery / servoom requirements. This checklist does not reduce that scope. The previous MightY checkout is untouched. Work is in the Bugathur/timesgate-ui clone and feature branch.
+The active goal includes the original TimesGate Controller / Hardware 402 requirements and the added Divoom Gallery / servoom requirements. This checklist does not reduce that scope. The previous MightY checkout is untouched. Work is in the timesgate-ui clone and feature branch.
 
 Implemented and deployed so far:
 - Original Node backend, plugin host, Canvas renderer and SDK retained; MIT licence and author preserved.

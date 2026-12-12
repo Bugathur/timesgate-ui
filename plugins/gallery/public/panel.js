@@ -65,17 +65,64 @@
     info('Загружаю каталог Divoom…');el('prev').disabled=true;el('next').disabled=true;
     const result=await p.api('/browse?'+query);if(request!==browseSerial)return;next=result.next;el('page').textContent=`Страница ${cursor+1} · найдено ${result.received}`;el('prev').disabled=cursor===0;el('next').disabled=!next;renderMetadata(result.items);info('');
   }
+  const switches=['rotation','favoritesOnly','daily'], numbers=['every','jitter','seconds','avoid','maxDuration','maxGiB'];
+  let prefs, limit=48;
+  function progress(data) {
+    const s=data.stats, page=data.current;
+    const mode=data.running?'Загрузка':data.finishedAt?'Обход завершён':'Остановлено';
+    el('progress').textContent=[mode,page?'Категория '+page.category+' · позиция '+page.start:'',
+      'Записей '+(s.discovered||0),'Загружено '+(s.downloaded||0),'Анимаций '+(s.animations||0),
+      'Повторов '+(s.duplicates||0),'Ошибок '+(s.errors||0),((data.bytes||0)/2**30).toFixed(2)+' ГиБ',data.error,
+      data.lastShow?'Последний показ на экране '+(data.lastShow.screen+1)+' · '+data.lastShow.name:''].filter(Boolean).join(' · ');
+    el('start').disabled=data.running;el('pause').disabled=!data.running;
+    prefs=data.options;
+  }
+  function choices(id,items,selected) {
+    el(id).replaceChildren(...items.map(item=>{
+      const input=document.createElement('input');input.type='checkbox';input.value=item.id;input.checked=selected.includes(item.id);
+      const label=document.createElement('label');label.append(input,window.TGI18n?.t(item.name)||item.name);return label;
+    }));
+  }
+  function selected(id){return Array.from(el(id).querySelectorAll('input:checked'),x=>Number(x.value));}
+  function flags(controls,id) {
+    if(!prefs)return;
+    for(const [kind,title,undo] of [['favorites','☆ В избранное','★ Избранное'],['blocked','Исключить из показа','Разрешить показ']]) {
+      controls.append(button(prefs[kind].includes(id)?undo:title,async()=>{
+        progress(await p.api('/sync',{flag:{id,kind}}));renderLibrary();
+      }));
+    }
+  }
+  for(const name of ['start','pause'])el(name).onclick=action(async()=>progress(await p.api('/sync',{action:name})));
+  el('refresh').onclick=action(library);
+  el('save').onclick=action(async()=>{
+    const options={screens:selected('slots'),excluded:selected('skip')};
+    for(const k of switches) options[k]=el(k).checked;
+    for(const k of numbers) options[k]=Number(el(k).value);
+    progress(await p.api('/sync',options));info('Настройки заставок сохранены.');
+  });
+  const ready=p.api('/sync').then(data=>{
+    progress(data);
+    for(const k of switches)el(k).checked=prefs[k];
+    for(const k of numbers)el(k).value=prefs[k];
+    choices('slots',[0,1,2,3,4].map(id=>({id,name:String(id+1)})),prefs.screens);
+    renderLibrary();
+  });
+  const timer=setInterval(()=>{
+    if(!el('manage')?.isConnected){clearInterval(timer);return;}
+    if(el('manage').open&&!document.hidden)p.api('/sync').then(progress).catch(()=>{});
+  },5000);
   function renderLibrary(){
     const query=el('local-search').value.trim().toLocaleLowerCase('ru');const list=assets.filter(asset=>(asset.name+' '+(asset.author||'')).toLocaleLowerCase('ru').includes(query)).sort((a,b)=>Number(added.has(b.id))-Number(added.has(a.id)));el('library').replaceChildren();
     if(!list.length){const empty=text('div','','gallery-empty');empty.append(text('strong',query?'Ничего не найдено':'Здесь будут ваши фоны и анимации'),text('p',query?'Попробуйте другое название.':'Загрузите изображение или GIF либо выберите графику из каталога Divoom.'));if(!query)empty.append(button('Открыть каталог Divoom',()=>tab('cloud')));el('library').append(empty);return;}
-    for(const asset of list){
+    for(const asset of list.slice(0,limit)){
       const c=card(asset);if(added.has(asset.id)){c.classList.add('gallery-added');c.querySelector('.gallery-card-body').prepend(text('span','Добавлено','gallery-added-label'));}preview(c,asset);const controls=c.querySelector('.gallery-card-actions');
       if(asset.status==='decoded'){
         controls.append(button(pickingBackground?'Использовать этот фон':'Показать…',()=>pickingBackground?background(asset):showAsset(asset),true));
         if(!pickingBackground)controls.append(button('Создать оформление',()=>background(asset)));
       }
-      const extra=text('div','','row');extra.append(button('Переименовать',async()=>{const name=prompt('Название изображения или анимации',asset.name);if(name?.trim()){await p.api('/rename',{id:asset.id,name:name.trim()});await library();window.dispatchEvent(new CustomEvent('tg-media-changed',{detail:{origin:'gallery'}}));}}),button('Удалить',async()=>{if(await mayDelete(asset)){await p.api('/delete',{id:asset.id});imported.clear();await library();window.dispatchEvent(new CustomEvent('tg-media-changed',{detail:{origin:'gallery'}}));}}));c.querySelector('.gallery-card-more').append(extra);el('library').append(c);
+      const extra=text('div','','row');flags(extra,asset.id);extra.append(button('Переименовать',async()=>{const name=prompt('Название изображения или анимации',asset.name);if(name?.trim()){await p.api('/rename',{id:asset.id,name:name.trim()});await library();window.dispatchEvent(new CustomEvent('tg-media-changed',{detail:{origin:'gallery'}}));}}),button('Удалить',async()=>{if(await mayDelete(asset)){await p.api('/delete',{id:asset.id});imported.clear();await library();window.dispatchEvent(new CustomEvent('tg-media-changed',{detail:{origin:'gallery'}}));}}));c.querySelector('.gallery-card-more').append(extra);el('library').append(c);
     }
+    if(list.length>limit)el('library').append(button('Ещё изображения',async()=>{limit+=48;renderLibrary();}));
   }
   async function library(){assets=await p.api('/library');renderLibrary();}
   el('local-search').oninput=renderLibrary;
@@ -92,6 +139,7 @@
   el('store').onclick=action(async()=>{const result=await p.api('/store-categories');const list=result.ClassifyList||result.List||[];if(!Array.isArray(list)||!list.length){info('Магазин не вернул доступных категорий для этого аккаунта.',true);return;}el('store-category').replaceChildren(...list.map(item=>new Option(item.Name||item.ClassifyName||item.TypeName||'Категория '+item.ClassifyId,item.ClassifyId??item.Id??item.TypeId)));info('Категории загружены. Выберите категорию и откройте магазин.');});
   el('store-list').onclick=action(async()=>{const result=await p.api('/store?category='+encodeURIComponent(el('store-category').value));renderMetadata((result.ClockList||[]).map(item=>({...item,FileName:item.ClockName,FileId:item.ImagePixelId||item.ClockImagePixelId||item.PreviewImageId,source:item.ImagePixelId?'clock-face-resource':'clock-preview'})));info('Доступные ресурсы магазина. Превью отмечены отдельно.');});
   const categories=p.api('/categories').then(list=>{el('category').replaceChildren(...list.map(category=>new Option(window.TGI18n?.t(category.name)||category.name,category.id)));});
+  Promise.all([categories,ready]).then(()=>choices('skip',Array.from(el('category').options,o=>({id:Number(o.value),name:o.text})),prefs.excluded)).catch(e=>info(e.message,true));
   categories.catch(error=>info(error.message,true));account().catch(error=>info(error.message,true));library().catch(error=>info(error.message,true));
   window.addEventListener('tg-media-changed',event=>{if(event.detail?.origin!=='gallery')library().catch(error=>info(error.message,true));});
   function setPicking(value){pickingBackground=value;el('pick-context').hidden=!value;renderLibrary();if(lastMetadata.length)renderMetadata(lastMetadata);}

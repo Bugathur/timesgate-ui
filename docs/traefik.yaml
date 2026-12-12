@@ -1,7 +1,7 @@
 http:
   routers:
     divoom:
-      rule: Host(`divoom.giga`)
+      rule: Host(`timesgate.example.test`)
       entryPoints: [web]
       service: divoom
   services:

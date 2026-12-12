@@ -252,7 +252,7 @@
     </div>
   </section>
 
-  <section id="resource-settings" data-navigation-group="Устройство"><h2>Адрес ресурсов для часов</h2><p class="hint">С этого адреса часы загружают фоны, анимации и значения метрик. Используйте LAN IP сервера: часы могут не распознавать домен divoom.giga.</p><form id="resource-settings-form" class="row"><label for="resource-base">Адрес сервера</label><input id="resource-base" type="url" placeholder="http://192.168.1.75:47802" required><button type="submit">Сохранить адрес</button></form><p id="resource-settings-result" class="hint" role="status"></p></section>
+  <section id="resource-settings" data-navigation-group="Устройство"><h2>Адрес ресурсов для часов</h2><p class="hint">С этого адреса часы загружают фоны, анимации и значения метрик. Используйте LAN IP сервера: часы могут не распознавать локальное доменное имя.</p><form id="resource-settings-form" class="row"><label for="resource-base">Адрес сервера</label><input id="resource-base" type="url" placeholder="http://192.0.2.10:47802" required><button type="submit">Сохранить адрес</button></form><p id="resource-settings-result" class="hint" role="status"></p></section>
 
   <section id="clock-faces" data-navigation-group="Контент">
     <h2>Clock faces</h2>
@@ -1206,6 +1206,8 @@ window.addEventListener('load', async () => {
 <script src="banner.js"></script>
 <script src="scenes.js"></script>
 <script src="navigation.js"></script>
+<script src="dashboard.js"></script>
+<link rel="stylesheet" href="dashboard.css">
 <script src="plugins.js"></script>
 <script src="clock-faces.js"></script>
 <script src="buttons.js"></script>
