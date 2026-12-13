@@ -108,6 +108,11 @@
     }catch{};
   }
   const form=document.getElementById('theme-rotation');
+  document.getElementById('open-theme-catalog').onclick=event=>{
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    TGNavigation.open('themes');
+  };
   const enabled=document.getElementById('random-screens'), minutes=document.getElementById('theme-minutes');
   const message=document.getElementById('theme-message'), light=document.getElementById('theme-light');
   let dirty=false, sourceId;
