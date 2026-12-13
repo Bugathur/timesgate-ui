@@ -25,4 +25,5 @@ Object.entries(colors).forEach(([name,color],i)=>{
   g.fillStyle='#aab4ca';
   g.fillText(color.toUpperCase(),x,y+177);
 });
-require('node:fs').writeFileSync('docs/screenshots/dashboard-edges.png',canvas.toBuffer('image/png'));
+require('node:fs').mkdirSync('screenshots',{recursive:true});
+require('node:fs').writeFileSync('screenshots/dashboard-edges.png',canvas.toBuffer('image/png'));

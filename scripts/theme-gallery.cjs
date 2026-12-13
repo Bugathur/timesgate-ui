@@ -23,4 +23,5 @@ names.forEach((name,j)=>{
   g.fillStyle='#f0f3ff';g.font='bold 26px "DejaVu Sans"';g.fillText(name,34,y+40);
   Object.keys(data).forEach((id,i)=>g.drawImage(tile(id,data[id],name,0),16+i*268,y+54,256,256));
 });
-writeFileSync(classic?'docs/screenshots/dashboard-themes.png':layouts?'docs/screenshots/dashboard-layouts.png':'docs/screenshots/dashboard-new-themes.png',canvas.toBuffer('image/png'));
+require('node:fs').mkdirSync('screenshots',{recursive:true});
+writeFileSync(classic?'screenshots/dashboard-themes.png':layouts?'screenshots/dashboard-layouts.png':'screenshots/dashboard-new-themes.png',canvas.toBuffer('image/png'));

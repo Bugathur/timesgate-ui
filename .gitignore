@@ -24,8 +24,9 @@ runtime/
 __pycache__/
 *.pyc
 
-# Local cloud probes; findings are documented in docs/catalog-research.md
+# Local cloud probes and generated previews
 research/
+/screenshots/
 
 # Local deployments, authentication and private calendar exports
 .env.*
