@@ -230,7 +230,7 @@ function setEffect({ fx, px, frames, speed }) {
 
 // ---------- upload ----------
 async function sendEffect(screens = null) {
-  if (!screens) { if (!needSel()) return; screens = sel(); }
+  if (!screens) { screens = await TGScreenActions.choose({title:'Показать эффект'}); if(!screens)return; }
   const frames = getFrames(), { speed, N, px } = fxSettings();
   $('fxSend').disabled = true;
   try {

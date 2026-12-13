@@ -1,0 +1,1 @@
+window.setupDashboardPlugin('host-resources');

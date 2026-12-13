@@ -1,0 +1,11 @@
+{
+  "id": "github-activity",
+  "name": "GitHub · Pull requests",
+  "description": "Созданные и влитые PR за день и неделю в сравнении с предыдущим периодом",
+  "version": "1.0.0",
+  "panel": "panel.html",
+  "scripts": [
+    "panel.js"
+  ],
+  "order": 5
+}

@@ -18,3 +18,45 @@ plugins/*.installing/
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+runtime/
+.env
+__pycache__/
+*.pyc
+
+# Local cloud probes and generated previews
+research/
+/screenshots/
+
+# Local deployments, authentication and private calendar exports
+.env.*
+!.env.example
+.aws/
+credentials/
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.ics
+*.local.json
+*.local.yaml
+*.local.yml
+compose.override.y*ml
+docker-compose.override.y*ml
+monitoring.json
+dashboard.json
+calendar.json
+uptime-history.json
+github-counts.json
+gallery-sync.json
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.bak
+*.backup
+
+# Per-installation notes and deployment prompts
+/docs/dashboard-plan.md
+/docs/install-*.txt

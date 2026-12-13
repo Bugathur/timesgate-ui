@@ -25,7 +25,7 @@
     $p('#ghTokenInfo').textContent = s.hasToken ? `Token saved${s.login ? ` (signed in as ${s.login})` : ''}${s.contribError ? ` · contribution graph: ${s.contribError}` : ''}.` : '';
     for (const [id, v] of [['#ghEvStars', s.events.stars], ['#ghEvForks', s.events.forks], ['#ghEvIssues', s.events.issues], ['#ghRainbow', s.rainbow]]) $p(id).checked = v;
     const rate = s.rate ? ` GitHub requests left this hour: ${s.rate.left} of ${s.rate.limit}.` : '';
-    $p('#ghNote').textContent = (s.error ? 'Last check failed: ' + s.error + '.' : s.checkedAt ? `Checked ${new Date(s.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : '') + rate;
+    $p('#ghNote').textContent = (s.error ? 'Last check failed: ' + s.error + '.' : s.checkedAt ? `Checked ${new Date(s.checkedAt).toLocaleTimeString('ru-RU', { hour: 'numeric', minute: '2-digit' })}.` : '') + rate;
 
     // One row per repository.
     const box = $p('#ghStats');
@@ -60,7 +60,7 @@
         const tr = document.createElement('tr');
         cell(tr, { star: '★ New star', fork: 'New fork', issue: 'New issue', pr: 'New pull request' }[ev.kind] || ev.kind);
         cell(tr, (ev.who ? '@' + ev.who + ' · ' : '') + ev.repo, 'hint');
-        cell(tr, new Date(ev.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }), 'hint');
+        cell(tr, new Date(ev.at).toLocaleString('ru-RU', { weekday: 'short', hour: 'numeric', minute: '2-digit' }), 'hint');
         t.append(tr);
       }
       r.append(t);

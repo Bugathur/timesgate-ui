@@ -7,7 +7,7 @@
 
   const SOURCE = { vinyl: 'the turntable (Vinyl)', spotify: 'Spotify' };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  const plural = (n, one, many) => `${n.toLocaleString('ru-RU')} ${n === 1 ? one : many}`;
 
   p.preview = async () => {
     if (!data) await load();
@@ -28,7 +28,7 @@
       const track = el('div', 'rp-track'), fill = el('i');
       fill.style.width = Math.max(2, 100 * r.n / top) + '%';
       track.append(fill);
-      row.append(name, el('div', 'rp-n', r.n.toLocaleString()), track);
+      row.append(name, el('div', 'rp-n', r.n.toLocaleString('ru-RU')), track);
       row.setAttribute('aria-label', `${r.name}: ${plural(r.n, 'play', 'plays')}`);
       box.append(row);
     }
@@ -82,13 +82,13 @@
 
     const t = d.totals, tiles = $p('#rpTiles');
     tiles.innerHTML = '';
-    for (const [label, value] of [['Plays', t.plays.toLocaleString()], ['Listening time', t.ms == null ? '–' : rpTime(t.ms).replace(' h', ' hours')],
-      ['Artists', t.artists.toLocaleString()], ['Different songs', t.songs.toLocaleString()]]) {
+    for (const [label, value] of [['Plays', t.plays.toLocaleString('ru-RU')], ['Listening time', t.ms == null ? '–' : rpTime(t.ms).replace(' h', ' hours')],
+      ['Artists', t.artists.toLocaleString('ru-RU')], ['Different songs', t.songs.toLocaleString('ru-RU')]]) {
       const tile = el('div', 'rp-tile');
       tile.append(el('small', null, label), el('b', null, value));
       tiles.append(tile);
     }
-    $p('#rpInfo').textContent = t.plays && t.first ? `since ${new Date(Math.max(t.first, d.since || 0)).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+    $p('#rpInfo').textContent = t.plays && t.first ? `since ${new Date(Math.max(t.first, d.since || 0)).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
 
     list($p('#rpArtists'), d.topArtists.map(r => ({ name: r.artist, n: r.n })), 'artist');
     list($p('#rpSongs'), d.topSongs.map(r => ({ name: (r.fav ? '★ ' : '') + r.title, sub: r.artist, n: r.n,
@@ -114,7 +114,7 @@
         const marks = TG.noteText(r);
         if (marks) td.append(el('span', 'play-note', marks));
         tr.append(td, el('td', null, r.artist), el('td', 'hint', SOURCE[r.source] ? (r.source === 'vinyl' ? 'turntable' : 'Spotify') : r.source),
-          el('td', 'hint', new Date(r.at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })), noteCell(r, marks));
+          el('td', 'hint', new Date(r.at).toLocaleString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })), noteCell(r, marks));
         table.append(tr);
       }
       box.append(table);
@@ -151,7 +151,7 @@
         const tr = el('tr'), td = el('td', null, r.title);
         td.append(el('span', 'play-note', TG.noteText(r)));
         tr.append(td, el('td', null, r.artist + (r.album ? ' — ' + r.album : '') + (r.position ? ` (${r.position})` : '')),
-          el('td', 'hint', new Date(r.at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })), noteCell(r, true));
+          el('td', 'hint', new Date(r.at).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' })), noteCell(r, true));
         table.append(tr);
       }
       nb.append(table);

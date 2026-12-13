@@ -1,0 +1,11 @@
+{
+  "id": "paseo",
+  "name": "Агенты Paseo",
+  "description": "Работают, ждут ответа, завершили с непрочитанным результатом или сообщили об ошибке",
+  "version": "1.0.0",
+  "panel": "panel.html",
+  "scripts": [
+    "panel.js"
+  ],
+  "order": 2
+}

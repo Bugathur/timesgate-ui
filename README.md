@@ -1,5 +1,7 @@
 # TimesGate controller
 
+Русский интерфейс, настройка панелей, Docker и поддержка Hardware 402: [развёртывание и работа с экранами](docs/deployment.md).
+
 A web controller for the [Divoom Times Gate](https://divoom.com/) (five 128×128 screens), running
 as a small Node server on your own network. Use it from a PC or phone browser, and it keeps
 working with the page closed.
@@ -17,67 +19,37 @@ working with the page closed.
   The box can also go on **Wi-Fi** with an ESP32 in place of its USB board
 - **Several Times Gates**, each with its own screens and settings
 
-![The controller page, showing the Weather plugin on the five screens](docs/screenshots/overview.png)
+## Features
 
-## Screenshots
-
-The five screens as the page previews them. **Weather:**
-
-![Weather: current conditions, the rain radar looping over the last two hours, and the forecast for today and the next two days](docs/screenshots/screens-weather.png)
-
-The rain radar (screen 2) loops through the last two hours, here three hourly pictures around Warkworth
-(enlarged): light rain in dim teal, heavier in blue, the heaviest in yellow, over the land and sea.
-
-![The rain radar's three pictures at 3:40, 4:20 and 5:20 pm: showers off the coast, then a band of rain arriving from the north](docs/screenshots/screens-radar.png)
+**Weather:** current conditions, a two-hour rain radar loop and a three-day forecast.
 
 **Claude status:** your turn / working, and session and weekly usage.
 
-![Claude status on the five screens](docs/screenshots/screens-claude.png)
-
 **GitHub:** stars, visitors and clones for your repositories, activity, and your contribution
-graph (shown here with example numbers):
-
-![GitHub: stars, visitors, clones, activity and contribution graph](docs/screenshots/screens-github.png)
-
+graph.
 When a repository gets a new star, fork, issue or pull request, it celebrates with confetti and a
-rainbow edge light:
-
-![GitHub celebrating a new star](docs/screenshots/screens-github-party.png)
+rainbow edge light.
 
 **Mowing:** which lawns and areas are due for mowing, from [Mowing Tracker](https://www.mowingtracker.com): a map of the property
 coloured by status, the area to mow next, and how many are overdue.
 
-![Mowing: a map of the property coloured by status, the area to mow next, the counts, and the next few areas](docs/screenshots/screens-mowing.png)
-
 **Baseball (MLB):** live-ish scores for your team from MLB's public stats feed: the score, inning, runners, outs and count,
 and who's batting and pitching, with the rainbow edge light when your team scores.
 
-![Baseball after a game: the Braves and Dodgers logos with the final score, Dodgers win, runs, hits and errors, the series and the next game](docs/screenshots/screens-mlb.png)
-
 **Servers:** keeps an eye on your own servers: which are up, and their CPU, memory, disks and databases, with the
 rainbow edge light when one goes down. A small health page goes on each server (`health.ashx` for IIS / ASP.NET is included).
-
-![Servers: 2 of 4 up, two down (connection refused, key refused), and two with full disks and a failed database](docs/screenshots/screens-servers.png)
 
 **3D printer:** a Bambu Lab printer's progress, read straight from the printer on your network: percent done,
 time left and when it'll be done, the layer, temperatures and the filament in use, with the rainbow edge light
 when a print finishes or fails. The printer stays in its normal mode, so Bambu's app and cloud keep working.
 
-![3D printer on a Bambu Lab P2S: printing 6%, 8:24 left and done at 5:43 pm, layer 1 of 150, the nozzle and bed at temperature, and the AMS with the black PLA in use outlined](docs/screenshots/screens-printer.png)
-
 **Music visualizer:** dances in time with the beat it hears through the microphone.
 
-![Music visualizer bars](docs/screenshots/screens-visualizer.png)
-
 **Vinyl:** identifies the record that's playing, within a monthly request budget.
-
-![The Vinyl card, with recently identified tracks](docs/screenshots/vinyl.png)
 
 While it listens, the card shows the sound live: a scrolling waveform of the last 9 seconds and
 a trace of the sound right now. The clip being identified shows in orange. This is only on the page,
 not the Times Gate.
-
-![The Vinyl card showing a live waveform while listening to a record](docs/screenshots/vinyl-waveform.png)
 
 The card also has the input controls: which microphone or input to use, and **Listen live** with a volume slider, to hear the
 record in this browser (the same controls as the Microphone card).
@@ -91,19 +63,7 @@ If your records are listed on [Discogs](https://www.discogs.com), add your usern
 matched to the record you own: the right album, year and cover, and which side and track it is. You can also skip the recognition
 service altogether: **choose the record and side** you're about to play from your collection, and its track list names each track.
 
-![The Vinyl card with a side of Brothers In Arms matched to the Discogs collection, each song with its album and position](docs/screenshots/vinyl-discogs.png)
-
-![The five screens: the record's cover, the song title, the artist, and a spinning record with the album, year, side and track](docs/screenshots/screens-vinyl.png)
-
-![The Vinyl card's history: a side of The Best Of Arlo Guthrie recognised from its own recordings (marked own), with no request to a service](docs/screenshots/vinyl-own.png)
-
-![Choosing the record yourself: the Arlo Guthrie records in the Discogs collection, each with buttons for its sides](docs/screenshots/vinyl-pick.png)
-
-It also keeps an approximate count of the **stylus hours** (the needle's time on records), so you know when to replace it:
-
-![The stylus counter: hours played since the stylus was fitted, out of 300, with a New stylus fitted button](docs/screenshots/vinyl-stylus.png)
-
-![The Vinyl card's settings: service, monthly limits, switch-off time, turntable speed, clip length and clean-up](docs/screenshots/vinyl-settings.png)
+It also keeps an approximate count of the **stylus hours** (the needle's time on records), so you know when to replace it.
 
 **Now Playing:** a full-screen page for a separate display (a small HDMI screen on the Pi, a tablet or a TV),
 at `/plugins/nowplaying/now.html`. It shows the record or Spotify song playing with large cover art and a
@@ -112,30 +72,11 @@ progress bar, and works by touch: favourite, identify, start listening. See `plu
 **Listening reports:** everything Vinyl identifies and Spotify plays is saved to a listening log. The
 reports show top artists and songs, plays over time and when you listen, on the page and on the screens.
 
-![Listening reports on the five screens: plays, top artists, top songs, plays by day, last played](docs/screenshots/screens-reports.png)
-
-![The Listening reports card: headline figures, top artists, songs and albums, charts and latest plays](docs/screenshots/reports.png)
-
-![Marking a track: Skips, Crackles, Poor quality, Needs cleaning, Wrong song, Wrong album, Wrong Discogs entry, and a comment](docs/screenshots/note.png)
-
-![The reports' Favourites and Your notes sections](docs/screenshots/reports-notes.png)
-
 **Button box:** give each button a press and a hold action.
-
-![Buttons card mapping joystick and buttons to actions](docs/screenshots/buttons.png)
 
 **Plugins:** turn them on or off, move them up or down the page, read their docs, or install new ones from a GitHub link.
 
-![The Plugins card, with up and down buttons to order the plugins](docs/screenshots/plugins.png)
-
-**This computer:** gauges for how hard the controller's computer is working, here a Raspberry Pi 4
-streaming stereo audio and listening for records.
-
-<img src="docs/screenshots/gauges.png" alt="Gauges for CPU, the controller, temperature and memory on a Raspberry Pi" width="330">
-
-It works on a phone too:
-
-<img src="docs/screenshots/mobile.png" alt="The controller on a phone" width="300">
+**This computer:** gauges for CPU, memory and temperature on supported hardware.
 
 ## Getting started
 
@@ -339,9 +280,7 @@ ssh yourname@timesgate.local sudo systemctl restart timesgate
 
 This keeps your Times Gates, plugin settings, Spotify login, tokens and button assignments. Button
 assignments made on Windows work unchanged on the Pi. The Pi finds a USB microphone by itself (or
-choose it in the Microphone card):
-
-<img src="docs/screenshots/pi-mic.png" alt="The Microphone card on a Raspberry Pi, using a Yeti USB microphone" width="360">
+choose it in the Microphone card).
 
 **Claude status from a PC:** point Claude Code's hooks at the Pi instead of `127.0.0.1`, using its
 address in each hook's `url` (e.g. `http://192.168.1.128:8080/api/claude/hook`). The PC must be
@@ -435,3 +374,9 @@ The dependencies are also permissively licensed: `@napi-rs/canvas` (MIT, bundles
 `node-hid` (MIT/X11, with hidapi used under its BSD licence), `node-addon-api` and
 `pkg-prebuilds` (MIT). ffmpeg and arecord are separate programs. They are not included and are
 only run when needed.
+
+## Divoom Gallery in this fork
+
+Browse original images and animations, import into a persistent local library, choose a GIF background for native compositions, or use imported frames through the existing plugin SDK. Includes servoom's existing binary/layer decoders inside the same container. See [Gallery and media library](docs/gallery.md).
+
+Настройка виджетов и смены тем: [Панели мониторинга](docs/dashboard.md).

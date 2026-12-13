@@ -4,7 +4,7 @@
   "description": "Web controller for the Divoom Times Gate: plugins, music visualizer, vinyl recognition, button box and several units",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test test/*.test.js",
     "start": "node server.js"
   },
   "keywords": [
@@ -19,7 +19,10 @@
   "dependencies": {
     "@napi-rs/canvas": "^1.0.9",
     "better-sqlite3": "12.11.1",
-    "node-hid": "^3.4.0"
+    "gifenc": "^1.0.3",
+    "ipaddr.js": "2.5.0",
+    "node-hid": "^3.4.0",
+    "node-ical": "0.27.7"
   },
   "allowScripts": {
     "better-sqlite3@12.11.1": true

@@ -8,19 +8,29 @@
 // screens, its picture ids, timer, score, brightness, lights. Every command to a device, from the
 // page, a plugin or here, goes through that unit's send().
 
+const transport = require('./device-transport');
 const fs = require('fs');
 const path = require('path');
 const { createCanvas } = require('@napi-rs/canvas');
 globalThis.makeCanvas = (w, h) => createCanvas(w, h);
 const { timerDoneFrames, blankFrame, TM_SPEED } = require('./public/render/timer-render.js');
 
-const STATE_FILE = path.join(__dirname, 'engine.json');
+const STATE_FILE = process.env.TG_STATE_FILE || path.join(__dirname, 'engine.json');
+const previewStore = require('./screen-previews').createPreviewStore(path.join(process.env.TG_MEDIA_UPLOAD_DIR || path.join(__dirname,'uploads'), 'screen-previews'));
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 let host = null;  // plugin-host.js
+let monitoring = false;
 
 // Commands that change what the screens show.
 const SCREEN_CMD = /^(Draw\/|Device\/PlayGif$|Tools\/Set(Timer|StopWatch|ScoreBoard)$|Channel\/(Set5LcdChannelType|Set5LcdWholeClockId|SetClockSelectId|SetEqPosition)$)/;
-const isOk = r => !r.error && (r.error_code === 0 || r.error_code === undefined || r.error_code === 'DeviceToken is err');
+function fragmentedAnimation(p) { return p.Command === 'Draw/SendHttpGif' && p.PicNum > 1 || p.Command === 'Draw/CommandList' && p.CommandList.some(fragmentedAnimation); }
+function targetScreens(p) {
+  if (Array.isArray(p.LcdArray)) return p.LcdArray.flatMap((on, i) => on ? [i] : []);
+  if (Number.isInteger(p.LcdIndex)) return [p.LcdIndex];
+  if (p.Command === 'Draw/CommandList') return [...new Set(p.CommandList.flatMap(targetScreens))];
+  return [0, 1, 2, 3, 4];
+}
+const isOk = r => !r.error && (r.ReturnCode === undefined || r.ReturnCode === 0) && (r.error_code === 0 || r.error_code === undefined || r.error_code === 'DeviceToken is err');
 const EDGE_OFF = { Command: 'Channel/SetRGBInfo', SelectLightIndex: 1, Brightness: 100, OnOff: 0, Color: '#ff5500', ColorCycle: 0,
   LightList: [{ SelectEffect: 0 }, { SelectEffect: 0 }, { SelectEffect: 0 }] };
 
@@ -36,6 +46,10 @@ function hsv(h, s, v) {
 }
 const hex = rgb => '#' + rgb.map(c => c.toString(16).padStart(2, '0')).join('');
 
+function gifCommand(screen, url) {
+  return { Command: 'Device/PlayGif', LcdArray: [0,1,2,3,4].map(i => Number(i === screen)), FileName: [url] };
+}
+
 // ---------- one Times Gate ----------
 class Unit {
   constructor(data) {
@@ -50,50 +64,121 @@ class Unit {
       timer: null,         // { label, endsAt } while a labelled countdown runs
       score: { red: 0, blue: 0 }, brightness: 80, screenOn: true,
     }, data);
+    this.assignments = this.assignments || Array(5).fill(this.feed);
+    this.automatic ||= this.assignments.map(Boolean);
+    this.screenContent ||= this.assignments.map(plugin => plugin ? { type: 'plugin', plugin } : { type: 'unchanged' });
+    this.timings ||= {};
+    this.screenPreviews ||= {};
+    // Older files don't distinguish an explicit stop from a transport fault.
+    // Preserve ambiguous stops until the operator explicitly resumes once.
+    this.manualPause = !!(this.manualPause ?? this.outputPaused);
+    delete this.outputPaused;
+    if (this.manualPause && this.ip) transport.pause(this.ip);
     // Not saved: counters, timers and what's on the screens right now.
     Object.defineProperty(this, 'rt', { enumerable: false, value: {
-      picId: null, picReset: null, sent: {}, running: null, pending: null, edgeTimer: null,
+      picId: null, picReset: null, sent: {}, screenThemes: {}, urgent: {}, overlay: null, running: null, pending: new Map(), generation: 0, lastSent: {}, lastRendered: {}, renderTimers: new Map(), deferred: new Map(), edgeTimer: null,
       tmEnd: null, tmRepeat: null, tmShown: false, showTimer: null, showBusy: false, showBeat: 0,
     } });
   }
   get label() { return this.name || this.id; }
 
+  watchDevice(startup = false) {
+    if (!monitoring || !this.ip) return;
+    if (this.manualPause) transport.pause(this.ip);
+    transport.watch(this.ip, this, startup);
+    clearInterval(this.rt.refreshTimer);
+    // A quick reboot can fit between two successful requests. Bound the age
+    // of unchanged dashboard frames without replaying manual assignments.
+    this.rt.refreshTimer = setInterval(() => {
+      const rt = this.rt;
+      if (!this.screenOn || rt.running || rt.overlay || transport.status(this.ip).state !== 'online') return;
+      const stale = new Set(this.assignments.filter((id,i) => id && this.automatic[i] &&
+        Date.now() - (rt.delivered?.[i] || 0) >= 900000));
+      for (const id of stale) {
+        this.assignments.forEach((owner,i) => { if (owner === id && this.automatic[i]) delete rt.sent[i]; });
+        this.update(id);
+      }
+    }, 60000).unref();
+  }
+  invalidateOutput() {
+    const rt = this.rt;
+    rt.generation++;
+    rt.pending.clear();
+    this.endOverlay(false);
+    for (const timer of rt.deferred.values()) clearTimeout(timer);
+    rt.deferred.clear();
+    rt.sent = {}; rt.lastRendered = {}; rt.lastSent = {}; rt.delivered = {};
+    delete rt.themeEdge;
+  }
+  async restoreOutput() {
+    this.invalidateOutput();
+    if (!this.screenOn) {
+      await this.rawSend({Command:'Channel/OnOffScreen', OnOff:0}, () => !this.screenOn);
+      return;
+    }
+    const active = new Set(this.assignments.filter((id,i) => id && this.automatic[i]));
+    await Promise.all([...active].filter(id => host.hasFeed(id)).map(id => this.update(id)));
+  }
+
   // ----- device -----
-  async rawSend(payload) {
+  async rawSend(payload, valid) {
     if (!this.ip) throw new Error(`${this.label}: not connected yet — open the page and Connect once.`);
-    const url = this.hardware === 402 ? `http://${this.ip}:9000/divoom_api` : `http://${this.ip}:80/post`;
-    const body = payload.LocalToken == null && this.token != null ? { ...payload, LocalToken: this.token } : payload;
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
-    const text = await r.text();
-    try { return JSON.parse(text); } catch { return { raw: text }; }
+    const affected = [...new Set(require('./screen-previews').flatten(payload).filter(p => SCREEN_CMD.test(p.Command)).flatMap(targetScreens))];
+    this.rt.sending ||= {}; this.rt.sendErrors ||= {};
+    for (const screen of affected) { this.rt.sending[screen] = (this.rt.sending[screen] || 0) + 1; delete this.rt.sendErrors[screen]; }
+    try { const reply = await transport.send(this.ip, this.hardware, payload, this.token, valid);
+      if (!reply.cancelled) {
+        const acceptedAt=Date.now();
+        this.rt.previewTail=(this.rt.previewTail || Promise.resolve()).then(async()=>{
+          const captured=await previewStore.capture(this.id,payload);
+          for(const [screen,item]of Object.entries(captured)){
+            if(item.kind==='native'&&item.document.NewFlag===0){
+              const previous=this.screenPreviews[screen]?.document;
+              if(previous){const items=new Map(previous.ItemList.map(i=>[i.TextId,i]));for(const next of item.document.ItemList)items.set(next.TextId,next);item.document={...previous,...item.document,ItemList:[...items.values()]};}
+            }
+            item.updatedAt=acceptedAt;this.screenPreviews[screen]=item;
+          }
+        }).catch(error=>log('Preview:',error.message));
+        await this.rt.previewTail;
+        if (reply.DeviceId && this.deviceId !== reply.DeviceId) this.deviceId = reply.DeviceId;
+        save();
+      }
+      return reply; }
+    catch (error) { for(const screen of affected)this.rt.sendErrors[screen]=error.message; throw error; }
+    finally { for(const screen of affected)this.rt.sending[screen]--; }
   }
   // fromPage: a command the page (or a button) sent — other content replacing what's kept updated.
-  async send(payload, fromPage = false) {
+  async send(payload, fromPage = false, valid) {
+    if (fragmentedAnimation(payload)) throw new Error('Multi-frame uploads must use render() or /api/device/upload as one operation');
     // The noise meter misbehaves if other content takes over the screens while it's on.
     if (this.noise && SCREEN_CMD.test(payload.Command)) {
       this.noise = false; save();
       await this.rawSend({ Command: 'Tools/SetNoiseStatus', NoiseStatus: 0 }).catch(() => {});
     }
     if (fromPage) this.observe(payload);
-    return this.rawSend(payload);
+    const result = await this.rawSend(payload, valid);
+    if (fromPage && payload.Command === 'Channel/OnOffScreen' && payload.OnOff === 1 && !result.cancelled) await this.restoreOutput();
+    return result;
   }
   observe(p) {
+    if (p.Command === 'Draw/CommandList') { p.CommandList.forEach(command => this.observe(command)); return; }
     const c = p.Command, rt = this.rt;
     if (c === 'Tools/SetNoiseStatus') { this.noise = p.NoiseStatus === 1; save(); }
     if (c === 'Tools/SetScoreBoard') { this.score = { red: Number(p.RedScore) || 0, blue: Number(p.BlueScore) || 0 }; save(); }
     if (c === 'Channel/SetBrightness') { this.brightness = Number(p.Brightness); save(); }
     if (c === 'Channel/OnOffScreen') { this.screenOn = p.OnOff === 1; save(); }
     if (c === 'Channel/SetRGBInfo') {
+      rt.lightRevision = (rt.lightRevision || 0) + 1;
       this.stopLightShow();
       host.pageCommand(p, this.id);
       if (p.SelectLightIndex === 1) { const { LocalToken, ...edge } = p; this.edge = edge; save(); this.cancelEdgeAlert(); }
     }
     if (SCREEN_CMD.test(c)) {
-      if (this.feed) { log(`${this.label}: page sent ${c}, stopping ${this.feed} updates.`); this.setFeed(null); }
+      this.assign(null, targetScreens(p));
       this.stopTimerRepeat();
       if (c !== 'Tools/SetTimer') rt.tmShown = false;
-      rt.sent = {};
+      for (const screen of targetScreens(p)) this.screenContent[screen] = { type: c === 'Draw/SendHttpItemList' ? 'native' : c === 'Device/PlayGif' ? 'gif' : c.includes('Clock') ? 'clock' : 'image', command: c, clockId: p.ClockId };
+      save();
     }
   }
 
@@ -101,29 +186,76 @@ class Unit {
   async nextPicId() {
     const rt = this.rt;
     if (rt.picId === null) {
-      rt.picReset = rt.picReset || this.rawSend({ Command: 'Draw/ResetHttpGifId' }).then(() => { rt.picId = 0; }).finally(() => { rt.picReset = null; });
+      rt.picReset = rt.picReset || this.rawSend({ Command: 'Draw/ResetHttpGifId' }).then(reply => { if (reply.cancelled) throw new Error('Picture ID reset cancelled'); rt.picId = 0; }).finally(() => { rt.picReset = null; });
       await rt.picReset;
     }
     return ++rt.picId;
   }
   resetPicId() { this.rt.picId = null; }
 
+  // Temporary gallery content never owns a slot. The next live render restores
+  // the latest data even if its key hasn't changed since the overlay began.
+  endOverlay(restore = true) {
+    const active = this.rt.overlay;
+    if (!active) return;
+    clearTimeout(active.timer);
+    this.rt.overlay = null;
+    const { screen, owner } = active;
+    delete this.rt.sent[screen];
+    if (restore && this.assignments[screen] === owner && this.automatic[screen]) {
+      for (const key of ['send:'+owner,'render:'+owner]) {
+        clearTimeout(this.rt.deferred.get(key));
+        this.rt.deferred.delete(key);
+      }
+      delete this.rt.lastSent[owner];
+      delete this.rt.lastRendered[owner];
+      return this.update(owner);
+    }
+  }
+  async showOverlay(screen, url, ms) {
+    const rt = this.rt, owner = this.assignments[screen];
+    if (this.hardware !== 402 || !this.screenOn || !owner || !this.automatic[screen] ||
+        rt.urgent[screen] || rt.overlay || !(screen in rt.sent) || transport.status(this.ip).paused) return false;
+    const active = rt.overlay = { screen, owner };
+    const valid = () => rt.overlay === active && this.assignments[screen] === owner &&
+      this.automatic[screen] && !rt.urgent[screen];
+    try {
+      const result = await this.rawSend(gifCommand(screen, url), valid);
+      if (result.cancelled || !valid()) return false;
+      active.timer = setTimeout(() => this.endOverlay(), ms);
+      return true;
+    } finally {
+      if (!active.timer && rt.overlay === active) this.endOverlay(false);
+    }
+  }
+
   // Upload per-screen frame loops. jobs: [{ screen, frames: [canvas], x?, speed? }] (a job's own speed
-  // overrides the shared one). One Draw/CommandList per frame carrying every screen, so the screens start
-  // together; a single screen is sent directly.
-  async sendScreens(jobs, speed) {
+  // overrides the shared one). One lane operation holds all frames until completion or cancellation.
+  async sendScreens(jobs, speed, valid = () => true) {
+    if (this.hardware === 402 && jobs.some(j => j.gifUrl)) {
+      for (const j of jobs.filter(j => j.gifUrl)) {
+        if (j.prepare) await j.prepare();
+        if (!valid() || (await this.send(gifCommand(j.screen, j.gifUrl), false, valid)).cancelled) return false;
+      }
+      jobs = jobs.filter(j => !j.gifUrl);
+      if (!jobs.length) return true;
+    }
+    if (jobs.some(j => !Array.isArray(j.frames) || !j.frames.length || j.frames.length > 40)) throw new Error('Animations require 1–40 frames');
+    if (this.noise) { this.noise = false; save(); await this.rawSend({ Command: 'Tools/SetNoiseStatus', NoiseStatus: 0 }); }
     const ids = {};
     for (const j of jobs) ids[j.screen] = await this.nextPicId();
     const packet = (j, f) => ({ Command: 'Draw/SendHttpGif', LcdArray: [0, 1, 2, 3, 4].map(i => i === j.screen ? 1 : 0),
       PicNum: j.frames.length, PicWidth: 128, PicOffset: f, PicID: ids[j.screen], PicSpeed: j.speed || speed, PicData: tileJpeg(j.frames[f], j.x) });
     const N = Math.max(...jobs.map(j => j.frames.length));
+    const commands = [];
     for (let f = 0; f < N; f++) {
-      const now = jobs.filter(j => f < j.frames.length);
-      const r = now.length === 1 ? await this.send(packet(now[0], f))
-        : await this.send({ Command: 'Draw/CommandList', CommandList: now.map(j => packet(j, f)) });
-      if (!isOk(r)) throw new Error('Device error: ' + JSON.stringify(r));
+      for (const j of jobs.filter(j => f < j.frames.length)) commands.push(packet(j, f));
     }
+    if (!valid()) return false;
+    const result = await this.rawSend(commands, valid);
+    return !result.cancelled;
   }
+
 
   // ----- feeds: a plugin's screens kept up to date -----
   // A plugin's render() returns { speed, parts: [{ key, jobs: [{ screen, frames, x? }] }] } — see PLUGINS.md.
@@ -131,45 +263,174 @@ class Unit {
   // onError gets the error if this request's pass fails (the returned promise never rejects).
   update(what = this.feed, once = false, onError = null) {
     const rt = this.rt;
-    if (!what) return Promise.resolve();
-    if (!(rt.pending && rt.pending.once && !once)) rt.pending = { what, once, onError };  // a feed refresh never replaces a one-off send
-    if (!rt.running) rt.running = (async () => {
-      while (rt.pending) {
-        const job = rt.pending; rt.pending = null;
-        if (!job.once && job.what !== this.feed) continue;  // feed switched off meanwhile
+    // Rotation may notify us while plugins are still loading. init() schedules
+    // the initial render of every active assignment once the host is ready.
+    if (!host || !what || (!this.screenOn && !once) || transport.status(this.ip).paused) return Promise.resolve();
+    const renderEvery = this.timings[what]?.renderEveryMs || 0;
+    const wait = (rt.lastRendered[what] || 0) + renderEvery - Date.now();
+    if (!once && wait > 0) {
+      const key = 'render:' + what;
+      if (!rt.deferred.has(key)) rt.deferred.set(key, setTimeout(() => { rt.deferred.delete(key); this.update(what); }, wait));
+      return Promise.resolve();
+    }
+    rt.pending.set(what, { what, once, onError });
+    // Publish the running promise before draining even an empty or synchronously
+    // failing pass. Otherwise its return value can overwrite the reset to null.
+    if (!rt.running) rt.running = Promise.resolve().then(async () => {
+      let edge;
+      while (rt.pending.size) {
+        const [id, job] = rt.pending.entries().next().value; rt.pending.delete(id);
+        if (!this.assignments.some((owner, i) => owner === id && (job.once || this.automatic[i]))) continue;
+        const generation = rt.generation;
+        const valid = () => rt.generation === generation && this.assignments.includes(id) && (this.screenOn || job.once);
         try {
-          const { speed, parts } = await host.render(job.what, this.id);
-          const changed = parts.filter(p => rt.sent[p.jobs[0].screen] !== p.key);
-          if (changed.length) {
-            await this.sendScreens(changed.flatMap(p => p.jobs), speed);
-            changed.forEach(p => { rt.sent[p.jobs[0].screen] = p.key; });
+          const slots = this.assignments.flatMap((owner,screen) =>
+            owner===id ? [{screen, previous:rt.screenThemes[screen]}] : []);
+          const { speed, parts, edgeColor } = await host.render(id, this.id, slots);
+          rt.lastRendered[id] = Date.now();
+          // A one-tile plugin can occupy any slot; fixed multi-screen layouts retain their indices.
+          const allJobs = parts.flatMap(p => p.jobs);
+          if (allJobs.length === 1 && allJobs[0].screen === 0) {
+            parts[0].jobs = this.assignments.flatMap((owner, screen) => owner === id ? [{ ...allJobs[0], screen }] : []);
           }
+          if (!valid()) continue;
+          for (const { jobs } of parts) for (const j of jobs) {
+            if (this.assignments[j.screen] !== id) continue;
+            rt.urgent[j.screen] = !!j.urgent;
+            if (rt.overlay?.screen === j.screen && (j.urgent || job.once)) {
+              this.endOverlay(false);
+              delete rt.lastSent[id];
+            }
+          }
+          const changed = parts.flatMap(p => p.jobs.filter(j => rt.overlay?.screen !== j.screen && this.assignments[j.screen] === id && (job.once || this.automatic[j.screen]) && rt.sent[j.screen] !== p.key)
+            .map(j => ({ ...j, key: p.key })));
+          // Keep the existing loop running if a new one would be interrupted by the gallery.
+          // Initial loads, restores and urgent or manual requests must always pass.
+          if (!job.once && changed.length===1 && changed[0].cycleMs && !changed[0].urgent &&
+              rt.nextOverlay?.screen===changed[0].screen && changed[0].screen in rt.sent) {
+            const until = rt.nextOverlay.at-Date.now();
+            if (until>=-1000 && until<changed[0].cycleMs) continue;
+          }
+          // Let each resource page play before replacing the entire loop.
+          const minimum = Math.max(this.timings[id]?.sendEveryMs || 10000, ...changed.map(j=>j.cycleMs || 0));
+          const sendWait = (rt.lastSent[id] || 0) + minimum - Date.now();
+          if (changed.length && !job.once && sendWait > 0) {
+            const key = 'send:' + id;
+            if (!rt.deferred.has(key)) rt.deferred.set(key, setTimeout(() => { rt.deferred.delete(key); this.update(id); }, sendWait));
+            continue;
+          }
+          if (changed.length && await this.sendScreens(changed, speed, valid) && valid()) {
+            changed.forEach(j => {
+              rt.sent[j.screen] = j.key;
+              (rt.delivered ||= {})[j.screen] = Date.now();
+              if (j.theme) rt.screenThemes[j.screen]=j.theme;
+            });
+            rt.lastSent[id] = Date.now();
+          }
+          if (edgeColor !== undefined && valid()) edge = { color:edgeColor, valid, revision:rt.lightRevision };
         } catch (e) {
-          log(`${this.label}: updating ${job.what} failed:`, e.message);
-          rt.sent = {};
+          log(`${this.label}: updating ${id} failed:`, e.message);
+          if (transport.status(this.ip).paused) rt.pending.clear();
           if (job.onError) job.onError(e);
+        }
+        // Drain screens before attempting optional lighting. An RGB fault
+        // must not repeatedly interrupt every subsequent restoration.
+        if (!rt.pending.size && edge && edge.valid() && edge.revision === rt.lightRevision &&
+            !transport.status(this.ip).paused && !(rt.edgeRetryAt > Date.now())) {
+          try { await this.syncThemeEdge(edge.color, edge.valid); }
+          catch (error) {
+            rt.edgeRetryAt = Date.now() + 300000;
+            log(this.label, 'Theme lighting deferred:', error.message);
+          }
+          edge = null;
         }
       }
       rt.running = null;
-    })();
+    });
     return rt.running;
   }
-  setFeed(feed) {
-    const old = this.feed;
-    this.feed = feed || null; save();
-    this.rt.sent = {};
-    if (old) host.live(old, liveUnits(old).length > 0);
-    if (this.feed) { host.live(this.feed, true); log(`${this.label}: keeping ${this.feed} updated.`); this.update(); }
+  syncRenderTimers() {
+    const active = new Set(this.assignments.filter((id, i) => id && this.automatic[i]));
+    for (const timer of this.rt.renderTimers.values()) clearInterval(timer);
+    this.rt.renderTimers.clear();
+    for (const id of active) {
+      const every = this.timings[id]?.renderEveryMs;
+      if (every) this.rt.renderTimers.set(id, setInterval(() => this.update(id), every));
+    }
   }
-  // Show something once. Anything other than the current feed replaces it.
-  async sendOnce(what) {
+  assign(id, screens = [0, 1, 2, 3, 4], automatic = true, replace = false) {
+    if (!Array.isArray(screens) || screens.some(screen => !Number.isInteger(screen) || screen < 0 || screen > 4)) throw new Error('Invalid screen selection');
+    const old = new Set(this.assignments.filter(Boolean));
+    const active = this.rt.overlay;
+    if (active && (screens.includes(active.screen) || (replace && active.owner === id))) this.endOverlay(false);
+    if (replace && id) for (let screen = 0; screen < 5; screen++) {
+      if (this.assignments[screen] === id && !screens.includes(screen)) {
+        this.assignments[screen] = null; this.automatic[screen] = false;
+        this.screenContent[screen] = { type: 'unchanged' }; delete this.rt.sent[screen]; delete this.rt.screenThemes[screen];
+      }
+    }
+    for (const screen of screens) {
+      if (this.assignments[screen] !== id) delete this.rt.screenThemes[screen];
+      this.assignments[screen] = id || null;
+      this.automatic[screen] = !!id && automatic;
+      this.screenContent[screen] = id ? { type: 'plugin', plugin: id } : { type: 'unchanged' };
+      delete this.rt.sent[screen];
+    }
+    this.rt.generation++;
+    this.syncRenderTimers();
+    this.feed = this.automatic.every(Boolean) && this.assignments.every(x => x === this.assignments[0]) ? this.assignments[0] : null;
+    save();
+    for (const prior of old) host.live(prior, liveUnits(prior).length > 0);
+    for (const current of new Set(this.assignments.filter((id, i) => id && this.automatic[i]))) { host.live(current, true); this.update(current); }
+  }
+  rememberContent(screens, content) { for (const screen of screens) { this.screenContent[screen] = structuredClone(content); if(content.document)this.screenPreviews[screen]={kind:'native',document:structuredClone(content.document),updatedAt:Date.now()}; } save(); }
+  setFeed(feed) { this.assign(feed); }
+  async sendOnce(what, screens) {
     if (!host.hasFeed(what)) throw new Error(`Nothing called "${what}" to show`);
-    if (this.feed !== what) this.setFeed(null);
+    this.assign(what, screens, false);
     this.stopTimerRepeat(); this.rt.tmShown = false;
-    this.rt.sent = {};
     let err = null;
     await this.update(what, true, e => { err = e; });
     if (err) throw err;
+  }
+
+  // The edge is shared by all five screens. Only a change of the global
+  // accent takes ownership again after the user manually selects a light.
+  async syncThemeEdge(color, valid) {
+    const rt = this.rt;
+    if (!color) { delete rt.themeEdge; return; }
+    if (!/^#[a-f0-9]{6}$/i.test(color) || rt.themeEdge === color) return;
+    const revision = rt.lightRevision;
+    const current = () => valid() && this.screenOn && !rt.edgeTimer && !this.lightShow &&
+      revision === rt.lightRevision;
+    if (!current()) return;
+    const info = await this.rawSend({Command:'Channel/GetRGBInfo'}, current);
+    if (info.cancelled || !current()) return;
+    const list = info.LightList?.map(zone => ({...zone}));
+    if (!list?.[1] || !Number.isFinite(info.Brightness)) {
+      log(this.label, 'Missing RGB settings, leaving lights unchanged');
+      rt.themeEdge = color;
+      return;
+    }
+    const solid = { SelectEffect:4, Color:color, ColorCycle:0 };
+    const command = {
+      Command:'Channel/SetRGBInfo', SelectLightIndex:1, OnOff:1,
+      Brightness:info.Brightness, KeyOnOff:info.KeyOnOff, Color:color, ColorCycle:0,
+      LightList:list,
+    };
+    // Firmware 402 reports only the effect per zone, and the selected
+    // zone's colour and cycle at the top level.
+    const edge = info.SelectLightIndex === 1 ? info : list[1];
+    const alreadySet = info.OnOff === 1 && list[1].SelectEffect === 4 &&
+      edge.Color?.toLowerCase() === color.toLowerCase() && edge.ColorCycle === 0;
+    list[1] = solid;
+    if (!alreadySet) {
+      const reply = await this.rawSend(command, current);
+      if (reply.cancelled || !current()) return;
+    }
+    rt.themeEdge = color;
+    this.edge = command;
+    save();
   }
 
   // ----- alerts -----
@@ -212,9 +473,10 @@ class Unit {
   timerDone(label) {
     const rt = this.rt;
     rt.tmEnd = null; this.timer = null; save();
-    this.setFeed(null);
+    this.assign(null, [1]);
     const frames = timerDoneFrames(label), until = Date.now() + 3 * 60 * 1000;
-    const show = () => { rt.tmShown = true; this.sendScreens([{ screen: 1, frames }], TM_SPEED).catch(e => log(`${this.label}: timer flash failed:`, e.message)); };
+    let busy = false;
+    const show = async () => { if (busy) return; busy = true; rt.tmShown = true; const generation = rt.generation; try { await this.sendScreens([{ screen: 1, frames }], TM_SPEED, () => rt.generation === generation); } catch (e) { this.stopTimerRepeat(); log(`${this.label}: timer flash failed:`, e.message); } finally { busy = false; } };
     log(`${this.label}: timer "${label}" is done.`);
     show();
     rt.tmRepeat = setInterval(() => Date.now() > until ? this.stopTimerRepeat() : show(), 15000);
@@ -262,19 +524,27 @@ class Unit {
 
   // Stop everything running for this unit (it's being removed).
   shutdown() {
+    clearInterval(this.rt.refreshTimer);
+    if (this.ip) transport.unwatch(this.ip, this);
+    this.endOverlay(false);
+    this.rt.generation++; this.rt.pending.clear();
+    for (const timer of this.rt.deferred.values()) clearTimeout(timer);
+    this.rt.deferred.clear();
+    for (const timer of this.rt.renderTimers.values()) clearInterval(timer);
+    this.rt.renderTimers.clear();
     this.timerCancel(); this.cancelEdgeAlert(); this.stopLightShow();
     if (this.feed) { const f = this.feed; this.feed = null; host.live(f, liveUnits(f).length > 0); }
   }
 
   summary() {
     const { id, name, ip, hardware, deviceId, alerts, feed } = this;
-    return { id, name, ip, hardware, deviceId, alerts, feed };
+    return { id, name, ip, hardware, deviceId, alerts, feed, assignments: this.assignments.slice() };
   }
 }
 
 // ---------- the units ----------
 let units = [];
-const save = () => fs.writeFileSync(STATE_FILE, JSON.stringify({ units }, null, 2));
+const save = () => { fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify({ units }, null, 2)); fs.renameSync(STATE_FILE + '.tmp', STATE_FILE); };
 
 (function load() {
   let saved = {};
@@ -300,7 +570,7 @@ function unitsFor(sel) {
   if (Array.isArray(sel)) return sel.map(unit);
   return [unit(sel)];
 }
-const liveUnits = pluginId => units.filter(u => u.feed === pluginId);
+const liveUnits = pluginId => units.filter(u => u.assignments.some((id, i) => id === pluginId && u.automatic[i]));
 
 function addUnit({ name, ip, hardware, deviceId } = {}) {
   const same = units.find(u => (deviceId && u.deviceId === Number(deviceId)) || (ip && u.ip === ip));
@@ -309,6 +579,7 @@ function addUnit({ name, ip, hardware, deviceId } = {}) {
   const u = new Unit({ id: 'u' + n, name: String(name || `Times Gate ${n}`).slice(0, 30), ip: ip || null,
     hardware: Number(hardware) || 400, deviceId: Number(deviceId) || null });
   units.push(u); save();
+  u.watchDevice();
   log(`Added ${u.label} (${u.id})${ip ? ' at ' + ip : ''}.`);
   return u;
 }
@@ -333,21 +604,45 @@ function learnDevice(unitId, ip, hardware, token) {
   let u = unitId ? findUnit(unitId) : units.find(x => x.ip === ip) || (units.length === 1 && !units[0].ip ? units[0] : null);
   if (!u) u = addUnit({ ip, hardware });
   const d = { ip, hardware: Number(hardware) || 400, token: Number.isFinite(token) ? token : null };
-  if (u.ip !== d.ip || u.hardware !== d.hardware || u.token !== d.token) { Object.assign(u, d); save(); }
+  if (u.ip !== d.ip || u.hardware !== d.hardware || u.token !== d.token) {
+    const moved = u.ip !== d.ip;
+    if (moved && u.ip) { transport.unwatch(u.ip, u); u.invalidateOutput(); }
+    Object.assign(u, d); save();
+    if (moved) u.watchDevice();
+  }
   return u;
 }
 
 // A plugin calls this (tg.update) when its data changes: redraw every unit showing it.
-function feedChanged(pluginId) { liveUnits(pluginId).forEach(u => u.update()); }
+function feedChanged(pluginId) { liveUnits(pluginId).forEach(u => u.update(pluginId)); }
 // A plugin is turned off or removed.
-function stopFeedEverywhere(pluginId) { liveUnits(pluginId).forEach(u => u.setFeed(null)); }
+function stopFeedEverywhere(pluginId) { liveUnits(pluginId).forEach(u => u.assign(null, u.assignments.flatMap((id, i) => id === pluginId ? [i] : []))); }
 
 // Plugin alerts go to every unit with alerts on (or the one given).
 const alertUnits = sel => sel ? unitsFor(sel) : units.filter(u => u.alerts);
 const edgeAlert = (ms, sel) => alertUnits(sel).forEach(u => u.edgeAlert(ms));
 // Any command from a plugin: to the given unit(s), or all of them. Resolves to the first reply.
-async function sendTo(payload, sel) {
-  const replies = await Promise.all(unitsFor(sel || 'all').map(u => u.send(payload).catch(e => ({ error: e.message }))));
+function pluginCommand(payload, u, owner) {
+  if (!owner || !SCREEN_CMD.test(payload.Command) || payload.Command === 'Draw/ResetHttpGifId') return payload;
+  if (payload.Command === 'Draw/CommandList') {
+    const commands = payload.CommandList.map(p => pluginCommand(p, u, owner)).filter(Boolean);
+    return commands.length ? { ...payload, CommandList: commands } : null;
+  }
+  const allowed = u.assignments.flatMap((id, i) => id === owner ? [i] : []);
+  if (Array.isArray(payload.LcdArray)) {
+    const mask = payload.LcdArray.map((on, i) => on && allowed.includes(i) ? 1 : 0);
+    return mask.some(Boolean) ? { ...payload, LcdArray: mask } : null;
+  }
+  if (Number.isInteger(payload.LcdIndex)) return allowed.includes(payload.LcdIndex) ? payload : null;
+  if (allowed.length !== 5) throw new Error('Global display command requires all five screen assignments');
+  return payload;
+}
+async function sendTo(payload, sel, owner) {
+  const replies = await Promise.all(unitsFor(sel || 'all').map(async u => {
+    const command = pluginCommand(payload, u, owner);
+    const generation = u.rt.generation;
+    return command ? u.send(command, false, owner ? () => u.rt.generation === generation : undefined).catch(e => ({ error: e.message })) : { skipped: true };
+  }));
   return replies[0];
 }
 const stopLightShow = sel => unitsFor(sel || 'all').forEach(u => u.stopLightShow());
@@ -400,24 +695,37 @@ function state(unitId) {
   const base = { units: units.map(x => x.summary()), plugins: host ? host.states(u && u.id) : {} };
   if (!u) return { ...base, unit: null, deviceKnown: false };
   const { feed, noise, lightShow, timer, score, brightness, screenOn } = u;
-  return { ...base, unit: u.id, deviceKnown: !!u.ip, feed, noise, lightShow, timer, score, brightness, screenOn };
+  const connection = transport.status(u.ip);
+  connection.total = u.assignments.filter((id,i) => id && u.automatic[i]).length;
+  connection.synced = u.assignments.filter((id,i) => id && u.automatic[i] && i in u.rt.sent && !u.rt.sendErrors?.[i]).length;
+  return { ...base, assignments: u.assignments, automatic: u.automatic, screenContent: u.screenContent, screenPreviews:u.screenPreviews, sending:u.rt.sending || {}, sendErrors:u.rt.sendErrors || {}, timings: u.timings, transport: connection, screenThemes:u.rt.screenThemes, unit: u.id, deviceKnown: !!u.ip, feed, noise, lightShow, timer, score, brightness, screenOn };
 }
 function setOptions(unitId, o) {
   const u = unit(unitId);
+  if (o.pauseTransport) { transport.pause(u.ip); u.manualPause = true; save(); u.invalidateOutput(); }
+  if (o.resumeTransport) { u.manualPause = false; save(); transport.resume(u.ip); }
+  if (o.timing) { const prior = u.timings[o.timing.plugin] || {}; u.timings[o.timing.plugin] = { sendEveryMs: Math.max(1000, Number(o.timing.sendEveryMs ?? prior.sendEveryMs) || 10000), renderEveryMs: Number(o.timing.renderEveryMs ?? prior.renderEveryMs) > 0 ? Math.max(1000, Number(o.timing.renderEveryMs ?? prior.renderEveryMs)) : 0 }; u.syncRenderTimers(); save(); }
+  if (o.assignment) {
+    const { plugin, screens } = o.assignment;
+    if (plugin && !host.hasFeed(plugin)) throw new Error('Unknown plugin');
+    u.assign(plugin, screens, true, !!o.assignment.replace);
+  }
   if ('feed' in o && o.feed !== u.feed) u.setFeed(o.feed && host.hasFeed(o.feed) ? o.feed : null);
 }
 
-function init(pluginHost) {
+function init(pluginHost, { monitor = false } = {}) {
   host = pluginHost;
+  monitoring = monitor;
   // Carry on with whatever was running before the restart.
   for (const u of units) {
+    u.watchDevice(true);
+    u.syncRenderTimers();
     if (u.timer && u.timer.endsAt > Date.now()) u.scheduleTimer();
     else if (u.timer) { u.timer = null; save(); }
     if (u.lightShow) u.startLightShow(u.lightShow);
-    if (u.feed) {
-      const feed = u.feed;
-      u.feed = null;
-      setTimeout(() => { if (host.hasFeed(feed)) u.setFeed(feed); else save(); }, 3000);
+    for (const id of new Set(u.assignments.filter((id, i) => id && u.automatic[i]))) {
+      if (monitoring) { if (host.hasFeed(id)) host.live(id, true); }
+      else setTimeout(() => { if (host.hasFeed(id)) { host.live(id, true); u.update(id); } }, 3000);
     }
   }
 }

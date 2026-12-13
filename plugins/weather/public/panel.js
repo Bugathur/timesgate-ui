@@ -4,6 +4,7 @@
   const p = TG.plugin('weather');
   const $p = sel => p.el(sel);
   let place = null, data = null;
+  const condition = value => ({ Clear:'Ясно', 'Mainly clear':'Преимущественно ясно', 'Partly cloudy':'Переменная облачность', Overcast:'Пасмурно', Fog:'Туман', Drizzle:'Морось', Rain:'Дождь', 'Heavy rain':'Сильный дождь', Snow:'Снег', Showers:'Ливни', 'Snow showers':'Снежные заряды', Thunderstorm:'Гроза', Cloudy:'Облачно' }[value] || value);
 
   async function fetchWeather() {
     const r = await fetch(weatherUrl(place));
@@ -14,13 +15,13 @@
   function summarise() {
     const cur = data.current, day = data.daily, [, label] = wxInfo(cur.weather_code);
     const rows = day.time.slice(0, 4).map((d, i) => {
-      const name = i === 0 ? 'Today' : new Date(d + 'T12:00:00').toLocaleDateString('en-NZ', { weekday: 'long' });
-      return `<tr><td>${name}</td><td>${wxInfo(day.weather_code[i])[1]}</td><td>${Math.round(day.temperature_2m_max[i])}° / ${Math.round(day.temperature_2m_min[i])}°</td><td>${day.precipitation_probability_max[i] ?? 0}% rain</td></tr>`;
+      const name = i === 0 ? 'Сегодня' : new Date(d + 'T12:00:00').toLocaleDateString('ru-RU', { weekday: 'long' });
+      return `<tr><td>${name}</td><td>${condition(wxInfo(day.weather_code[i])[1])}</td><td>${Math.round(day.temperature_2m_max[i])}° / ${Math.round(day.temperature_2m_min[i])}°</td><td>${day.precipitation_probability_max[i] ?? 0}% осадков</td></tr>`;
     }).join('');
     $p('#wxSummary').innerHTML =
-      `<p style="margin:0 0 8px"><b>Now:</b> ${Math.round(cur.temperature_2m)}°C, ${label.toLowerCase()} · feels ${Math.round(cur.apparent_temperature)}° · ` +
-      `wind ${compass(cur.wind_direction_10m)} ${Math.round(cur.wind_speed_10m)} km/h · humidity ${cur.relative_humidity_2m}%</p>` +
-      `<table class="wx">${rows}</table><p class="hint">Updated ${new Date().toLocaleTimeString()} · data by Open-Meteo</p>`;
+      `<p style="margin:0 0 8px"><b>Сейчас:</b> ${Math.round(cur.temperature_2m)}°C, ${condition(label).toLowerCase()} · ощущается ${Math.round(cur.apparent_temperature)}° · ` +
+      `ветер ${compass(cur.wind_direction_10m)} ${Math.round(cur.wind_speed_10m)} км/ч · влажность ${cur.relative_humidity_2m}%</p>` +
+      `<table class="wx">${rows}</table><p class="hint">Обновлено: ${new Date().toLocaleTimeString('ru-RU')} · данные Open-Meteo</p>`;
   }
   async function refresh() {
     try { await fetchWeather(); } catch (e) { log('Weather: ' + e.message, 'e'); p.info('Could not load weather.'); }
@@ -54,7 +55,7 @@
     for (const pl of list) {
       const b = document.createElement('button');
       b.innerHTML = '<b></b> <small></small>';
-      b.firstChild.textContent = pl.name;
+      b.firstChild.textContent = pl.name; b.translate = false;
       b.lastChild.textContent = [pl.admin1, pl.country].filter(Boolean).join(', ');
       b.onclick = async () => {
         box.hidden = true; $p('#wxPlace').value = '';
@@ -70,10 +71,12 @@
   function setPlace(pl, show) {
     if (!pl || (place && place.lat === pl.lat && place.lon === pl.lon)) return;
     place = pl;
+    $p('#wxWhere').translate = false;
     $p('#wxWhere').textContent = `${place.name}, ${place.region}`;
     if (show) p.runPreview(); else refresh();
   }
   p.onState(s => setPlace(s.place, false));
+  window.addEventListener('tg-language-ready', () => { if (data) summarise(); });
 
   $p('#wxSearch').onclick = searchPlace;
   $p('#wxPlace').onkeydown = e => { if (e.key === 'Enter') searchPlace(); };

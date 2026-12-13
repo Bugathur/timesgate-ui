@@ -7,7 +7,7 @@
 
   p.preview = async () => ({ speed: PR_SPEED, parts: prParts(await p.api('view')) });
   const call = async (path, body) => { try { apply(await p.api(path, body)); return true; } catch (e) { log('3D printer: ' + e.message, 'e'); $p('#prInfo').textContent = e.message; return false; } };
-  const clock = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const clock = ms => new Date(ms).toLocaleTimeString('ru-RU', { hour: 'numeric', minute: '2-digit' });
   const left = m => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
 
   function apply(s) {
@@ -34,7 +34,7 @@
     }[s.state] || s.state;
     $p('#prInfo').textContent = s.error ? 'Problem: ' + s.error
       : [s.layers ? `layer ${s.layer} of ${s.layers}` : '', s.nozzle ? `nozzle ${Math.round(s.nozzle.cur)}°` : '', s.bed ? `bed ${Math.round(s.bed.cur)}°` : '',
-        s.updatedAt ? 'heard ' + new Date(s.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : ''].filter(Boolean).join(' · ');
+        s.updatedAt ? 'heard ' + new Date(s.updatedAt).toLocaleTimeString('ru-RU', { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : ''].filter(Boolean).join(' · ');
     const now = JSON.stringify([s.state, s.percent, s.layer, s.remainingMin, s.trays]);
     if (ok && now !== was) p.runPreview().catch(() => {});
   }

@@ -37,7 +37,7 @@
       $p('#spNow').innerHTML = it
         ? `<b style="color:var(--ink)"></b> — <span></span> <span class="hint">(${d.playing ? 'playing' : 'paused'})</span>`
         : 'Nothing playing on Spotify right now.';
-      if (it) { $p('#spNow b').textContent = it.name; $p('#spNow span').textContent = it.artist; }
+      if (it) { $p('#spNow b').textContent = it.name; $p('#spNow b').translate = false; $p('#spNow span').textContent = it.artist; $p('#spNow span').translate = false; }
     } catch (e) {
       $p('#spNow').textContent = 'Spotify: ' + e.message;
     }

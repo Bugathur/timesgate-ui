@@ -30,8 +30,8 @@
     if (document.activeElement !== $p('#vnProvider')) $p('#vnProvider').value = s.provider;
     $p('#vnSetup').hidden = !(usesAudd && (!s.auddSet || changingKeys));
     $p('#vnAcrSetup').hidden = !(usesAcr && (!s.acrSet || changingKeys));
-    $p('#vnKeys').textContent = [usesAudd && `AudD ${s.auddSet ? '✓' : '(not set up)'}`,
-      usesAcr && `ACRCloud ${s.acrSet ? '✓ ' + s.acrHost : '(not set up)'}`].filter(Boolean).join(' · ');
+    $p('#vnKeys').textContent = [usesAudd && `AudD ${s.auddSet ? '✓' : '(не настроено)'}`,
+      usesAcr && `ACRCloud ${s.acrSet ? '✓ ' + s.acrHost : '(не настроено)'}`].filter(Boolean).join(' · ');
     $p('#vnChangeKeys').style.display = (usesAudd && s.auddSet) || (usesAcr && s.acrSet) ? '' : 'none';
     $p('#vnTokenNote').textContent = s.hasToken ? 'To change keys, open this page on the computer running the controller, or one it trusts.' : '';
     // Settings open by themselves while nothing is set up (or keys are being changed).
@@ -43,16 +43,16 @@
     $p('#vnToggle').textContent = s.active ? 'Stop listening' : 'Start listening';
     $p('#vnToggle').disabled = !s.hasToken;
     $p('#vnNow').disabled = !s.hasToken || s.phase === 'identifying';
-    const off = s.active && s.until ? ` (until ${new Date(s.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})` : '';
+    const off = s.active && s.until ? ` (until ${new Date(s.until).toLocaleTimeString('ru-RU', { hour: 'numeric', minute: '2-digit' })})` : '';
     $p('#vnStatus').textContent = s.status + off;
     $p('#vnUsage').textContent = [usesAudd && `AudD: ${s.used} of ${s.cap}`, usesAcr && `ACRCloud: ${s.acrUsed} of ${s.acrCap}`]
       .filter(Boolean).join(' · ') + ' requests used this month.'
-      + (s.learn.available && s.learn.saved ? ` Recognised here: ${s.learn.saved.toLocaleString()}.` : '')
-      + (s.logged != null ? ` Listening log: ${s.logged.toLocaleString()} plays saved.` : '');
+      + (s.learn.available && s.learn.saved ? ` Recognised here: ${s.learn.saved.toLocaleString('ru-RU')}.` : '')
+      + (s.logged != null ? ` Listening log: ${s.logged.toLocaleString('ru-RU')} plays saved.` : '');
     // The last clip sent to AudD, to hear what it heard.
     $p('#vnClipRow').style.display = s.lastClip ? '' : 'none';
     if (s.lastClip) {
-      $p('#vnClipInfo').textContent = `(${new Date(s.lastClip.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${s.lastClip.cleaned ? ', cleaned up' : ''}${s.lastClip.speedFixed ? `, corrected from ${s.lastClip.speedFixed} RPM` : ''}): ${s.lastClip.outcome}`;
+      $p('#vnClipInfo').textContent = `(${new Date(s.lastClip.at).toLocaleTimeString('ru-RU', { hour: 'numeric', minute: '2-digit' })}${s.lastClip.cleaned ? ', cleaned up' : ''}${s.lastClip.speedFixed ? `, corrected from ${s.lastClip.speedFixed} RPM` : ''}): ${s.lastClip.outcome}`;
       $p('#vnClipLink').href = '/api/vinyl/clip?t=' + s.lastClip.at;
     }
     if (document.activeElement !== $p('#vnCap')) $p('#vnCap').value = s.cap;
@@ -62,11 +62,11 @@
     $p('#vnClean').checked = s.cleanClip;
     // Stylus: hours played against the replacement interval, as a bar and in words.
     const sy = s.stylus, used = sy.hours / sy.limit;
-    const level = used >= 1 ? ['err', 'time to replace it'] : used >= 0.9 ? ['warn', 'replace it soon'] : ['ok', ''];
+    const level = used >= 1 ? ['err', 'пора заменить'] : used >= 0.9 ? ['warn', 'скоро потребуется замена'] : ['ok', ''];
     $p('#vnStylusOn').checked = sy.on;
     $p('#vnStylusBox').hidden = !sy.on;
-    $p('#vnStylusText').textContent = `${sy.hours.toLocaleString(undefined, { maximumFractionDigits: 1 })} of ${sy.limit} hours played since `
-      + new Date(sy.since).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) + (level[1] ? ` · ${level[1]}` : '');
+    $p('#vnStylusText').textContent = `${sy.hours.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} из ${sy.limit} часов прослушано с `
+      + new Date(sy.since).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }) + (level[1] ? ` · ${level[1]}` : '');
     $p('#vnStylusBar').style.width = Math.min(100, used * 100) + '%';
     $p('#vnStylusBar').style.background = level[0] === 'ok' ? 'var(--ok)' : level[0] === 'warn' ? '#d99a00' : 'var(--err)';   // green, amber, red (with the words)
     if (document.activeElement !== $p('#vnStylusLimit')) $p('#vnStylusLimit').value = sy.limit;
@@ -81,10 +81,10 @@
     $p('#vnLearn').checked = L.on; $p('#vnLearn').disabled = !L.available;
     $p('#vnLearnInfo').textContent = !L.available ? 'Not available on this computer (' + (L.error || 'no database') + ').'
       : !L.tracks ? 'Nothing learned yet.'
-      : `${L.tracks.toLocaleString()} ${L.tracks === 1 ? 'track' : 'tracks'} learned (${L.minutes >= 120 ? Math.round(L.minutes / 60) + ' hours' : L.minutes + ' min'}, ${L.mb} MB) · recognised here ${L.saved.toLocaleString()} ${L.saved === 1 ? 'time' : 'times'}`;
+      : `${L.tracks.toLocaleString('ru-RU')} ${L.tracks === 1 ? 'track' : 'tracks'} learned (${L.minutes >= 120 ? Math.round(L.minutes / 60) + ' hours' : L.minutes + ' min'}, ${L.mb} MB) · recognised here ${L.saved.toLocaleString('ru-RU')} ${L.saved === 1 ? 'time' : 'times'}`;
     // The last recording: learned, or why not; and the levels gaps are judged by while listening.
     const lv = s.active && L.musicDb != null ? `Music ${L.musicDb} dB, a gap is under ${L.gapDb} dB.` : '';
-    const last = L.last ? `Last: ${L.last.title ? `${L.last.title} — ${L.last.artist}` : 'a track'}, ${L.last.outcome} (${new Date(L.last.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}).` : '';
+    const last = L.last ? `Last: ${L.last.title ? `${L.last.title} — ${L.last.artist}` : 'a track'}, ${L.last.outcome} (${new Date(L.last.at).toLocaleTimeString('ru-RU', { hour: 'numeric', minute: '2-digit' })}).` : '';
     $p('#vnLearnLast').textContent = [last, lv].filter(Boolean).join(' ');
     $p('#vnLearnLastRow').hidden = !L.available || !L.on || !(last || lv);
     $p('#vnLearnShow').style.display = L.tracks || learnedOpen ? '' : 'none';
@@ -96,7 +96,7 @@
     $p('#vnDcInfo').textContent = !d.set ? 'Discogs (not set up)'
       : d.error ? `Discogs: ${d.user} · ${d.error}`
       : !d.records && d.syncing ? `Discogs: ${d.user} · reading the collection…`
-      : `Discogs: ${d.user} · ${d.records.toLocaleString()} records` + (d.loaded < d.records ? ` · track lists ${d.loaded} of ${d.records}${d.syncing ? ' (loading…)' : ''}` : ' ✓');
+      : `Discogs: ${d.user} · ${d.records.toLocaleString('ru-RU')} records` + (d.loaded < d.records ? ` · track lists ${d.loaded} of ${d.records}${d.syncing ? ' (loading…)' : ''}` : ' ✓');
     for (const id of ['#vnDcRefresh', '#vnDcChange', '#vnDcRemove']) $p(id).style.display = d.set ? '' : 'none';
     if (document.activeElement !== $p('#vnDcUser') && !$p('#vnDcUser').value) $p('#vnDcUser').value = d.user;
     const h = $p('#vnHistory');
@@ -118,7 +118,7 @@
         rec.textContent = t.album;
         tr.children[1].append(rec, t.pos ? ` (${t.pos})` : '');
       } else if (t.album) tr.children[1].append(t.album);
-      tr.children[2].textContent = new Date(t.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + (t.own ? ' · own' : '');
+      tr.children[2].textContent = new Date(t.at).toLocaleString('ru-RU', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + (t.own ? ' · own' : '');
       if (t.own) tr.children[2].title = 'Recognised from your own recordings, without a request';
       if (t.picked) { tr.children[2].append(' · chosen'); tr.children[2].title = 'Named from the record and side you chose'; }
       // Your note on this play (it skips, crackles…), kept in the listening log.
