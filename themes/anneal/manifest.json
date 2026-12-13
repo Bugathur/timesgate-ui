@@ -1,0 +1,9 @@
+{
+  "id": "anneal",
+  "name": "Anneal",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "style": "anneal",
+  "widget": "host-resources",
+  "palette": ["#100c15", "#16e5ec", "#ff953b", "#ff3852", "#fff6db"]
+}

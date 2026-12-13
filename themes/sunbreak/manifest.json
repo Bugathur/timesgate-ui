@@ -1,0 +1,9 @@
+{
+  "id": "sunbreak",
+  "name": "Sunbreak",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "style": "sunbreak",
+  "widget": "paseo",
+  "palette": ["#152640", "#24d9d4", "#ffd541", "#f34540", "#fff9de"]
+}

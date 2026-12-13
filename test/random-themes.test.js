@@ -14,11 +14,11 @@ const colors=edgeColors(themes);
 const file=path.join(dir,'dashboard.json');
 test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
 
-test('each screen sees all 45 themes per round with no collisions or boundary repeats',()=>{
+test('each screen sees all themes per round with no collisions or boundary repeats',()=>{
   let state={theme:'Terminal',themeMinutes:5};
   for(let round=0;round<10;round++){
     const seen=Array.from({length:5},()=>new Set());
-    for(let i=0;i<45;i++){
+    for(let i=0;i<Object.keys(themes).length;i++){
       const prior=state.screenThemes || Array(5).fill(state.theme);
       state=advance(state,themes,1000);
       assert.equal(new Set(state.screenThemes).size,5);
@@ -140,10 +140,10 @@ test('expanding a saved round introduces the new scenes without skipping any lat
   const old=Object.fromEntries(keys.slice(0,25).map(k=>[k,themes[k]]));
   let state=advance({theme:'Terminal',themeMinutes:10},old,0);
   const seen=Array.from({length:5},()=>new Set());
-  for(let n=0;n<45;n++){
+  for(let n=0;n<keys.length;n++){
     state=advance(state,themes,n);
     if(!n)assert.deepEqual(state.screenThemes,keys.slice(25,30));
     state.screenThemes.forEach((name,i)=>seen[i].add(name));
   }
-  seen.forEach(s=>assert.equal(s.size,45));
+  seen.forEach(s=>assert.equal(s.size,keys.length));
 });

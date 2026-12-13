@@ -1,0 +1,9 @@
+{
+  "id": "sampler",
+  "name": "Sampler",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "style": "sampler",
+  "widget": "calendar",
+  "palette": ["#fff1d2", "#b30d26", "#273148", "#086353", "#db8a19"]
+}

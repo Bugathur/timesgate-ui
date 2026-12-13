@@ -1,0 +1,15 @@
+{
+  "id": "serpentarium",
+  "name": "Serpentarium",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "palette": [
+    "#021820",
+    "#54ddff",
+    "#48ffad",
+    "#81eecc",
+    "#fff6df"
+  ],
+  "widget": "uptime",
+  "layout": "snake"
+}

@@ -102,12 +102,17 @@
     }catch(error){if(generation===epoch){tiles[screen].failed=true;badge(screen,'Нет превью',true);}}
   }
   async function loadCloud(){
-    if(!activeUnit)return;const generation=epoch;lastCloud=Date.now();
+    if(!activeUnit || heading.classList.contains('navigation-hidden'))return;const generation=epoch;lastCloud=Date.now();
     try{const response=await fetch('/api/gallery/clock-observation?unit='+encodeURIComponent(activeUnit));const data=await response.json();if(!response.ok||generation!==epoch)return;
       const asset=data.collection?.asset;if(asset?.previewUrl)for(let screen=0;screen<5;screen++){cloudTiles[screen]={url:asset.previewUrl,catalog:true,...(asset.width>=4*asset.height?{crop:{screen,width:asset.width,height:asset.height}}:{})};renderScreen(screen);}
     }catch{};
   }
   const form=document.getElementById('theme-rotation');
+  document.getElementById('open-theme-catalog').onclick=event=>{
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    TGNavigation.open('themes');
+  };
   const enabled=document.getElementById('random-screens'), minutes=document.getElementById('theme-minutes');
   const message=document.getElementById('theme-message'), light=document.getElementById('theme-light');
   let dirty=false, sourceId;
@@ -149,7 +154,7 @@
     if(activeUnit!==next.unit){activeUnit=next.unit;epoch++;keys.clear();localSending.clear();cloudTiles={};try{descriptors=JSON.parse(localStorage.getItem('tg-screen-artwork-'+activeUnit)||'{}');}catch{descriptors={};}
       for(const [screen,t]of tiles.entries()){t.contentToken=null;t.request++;t.picture.hidden=true;t.button.classList.remove('has-artwork');t.canvas.getContext('2d').clearRect(0,0,128,128);if(descriptors[screen])display(screen,descriptors[screen]);else badge(screen,'Загрузка…');}loadCloud();}
     for(const [screen,t]of tiles.entries()){const label=TGScreenActions.describe(next.screenContent?.[screen]);const theme=next.screenThemes?.[screen];
-      t.caption.textContent=theme && next.plugins?.[next.assignments?.[screen]]?.rotation?.randomScreens
+      t.caption.textContent=theme && next.plugins?.[next.assignments?.[screen]]?.rotation
         ? label+' · '+theme : label;t.button.setAttribute('aria-label','Экран '+(screen+1)+'. '+label);renderScreen(screen);}updateCurrent();
   });
   new MutationObserver(()=>{if(!heading.classList.contains('navigation-hidden')&&Date.now()-lastCloud>60000)loadCloud();}).observe(heading,{attributes:true,attributeFilter:['class']});

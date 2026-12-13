@@ -1,0 +1,22 @@
+{
+  "id": "wildcard-hybrid",
+  "name": "Wildcard Hybrid",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "calendar",
+  "palette": [
+    "#160d24",
+    "#ef67d7",
+    "#62f0c1",
+    "#ffcd58",
+    "#fff3d0"
+  ],
+  "style": "wildcard-hybrid",
+  "full": [
+    "uptime",
+    "paseo",
+    "calendar",
+    "host-resources",
+    "github-activity"
+  ]
+}

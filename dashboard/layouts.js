@@ -1,11 +1,9 @@
+const {calendarDuration} = require('./duration');
 // The same colour roles as art.js. Each layout owns the geometry of its panels.
 const colors = {
   Orbital: '080d21 f8faff b2bcde 283259 55dcff 54efae ff5569 ffd358 c694ff',
-  'Metro Map': 'fff4d9 151c37 454557 ddcdb4 0064c8 00834e d62036 c57600 823193',
-  'Daily Press': 'f4e8cc 231d1a 625344 cbb998 174d79 08704c bf2423 a06000 77344c',
   'Hive Mind': '191222 fff8df eabc86 453149 6fdaff 8fee70 ff5666 ffb632 e198ff',
   'Night Shift': '0e1030 fff3ca bbaef5 37326a 49c9ff 48ffc1 ff5676 ffcb59 f18ae2',
-  Departures: '101112 fffbe9 b6bfcc 30343b 77c5ff 80ed91 ff6358 ffca36 c6aaff',
   Sonar: '001b21 ebfff3 7fc1ba 124549 48ddff 61ff98 ff655a ffd158 d7a2ff',
   'Pocket Garden': '102f32 fffbcf b5deb0 26554b 5fdfff 83ed70 ff6161 ffcc43 f5a0e2',
   'Pit Lane': '12151c ffffff c2cad8 343846 5dbfff 65f983 ff4545 eaff32 ff95cb',
@@ -17,11 +15,8 @@ const palettes = Object.fromEntries(
 function draw(g, id, data, theme, phase = 0, background = false) {
   const [bg, ink, muted, track, blue, green, red, gold, pink] = palettes[theme];
   const orbit = theme === 'Orbital',
-    metro = theme === 'Metro Map',
-    paper = theme === 'Daily Press',
     hive = theme === 'Hive Mind',
     city = theme === 'Night Shift',
-    flap = theme === 'Departures',
     sonar = theme === 'Sonar',
     garden = theme === 'Pocket Garden',
     race = theme === 'Pit Lane';
@@ -56,12 +51,12 @@ function draw(g, id, data, theme, phase = 0, background = false) {
   }
   function label(value, x, y, size, c = ink, width = 120, align = 'center') {
     let s = String(value ?? '').replace(/\s+/g, " ").slice(0, 100);
-    const family = paper ? 'DejaVu Serif' : flap || sonar ? 'DejaVu Sans Mono' : 'DejaVu Sans';
+    const family = sonar ? 'DejaVu Sans Mono' : 'DejaVu Sans';
     g.font = (race ? 'italic ' : '') + 'bold ' + size + 'px "' + family + '"';
     g.textAlign = align;
     g.textBaseline = 'middle';
     g.fillStyle = c;
-    if (g.measureText(s).width > width * 1.65) {
+    if (g.measureText(s).width > width * 1.65 && !(id === 'calendar' && s === calendarDuration(data.minutes))) {
       while (s.length > 1 && g.measureText(s + '…').width > width) s = s.slice(0, -1);
       s += '…';
     }
@@ -120,10 +115,6 @@ function draw(g, id, data, theme, phase = 0, background = false) {
     rect(0, 110, 128, 18, track);
     for (let i = 0; i < 128; i += 4) rect(i, 106 + (i % 3), 2, 5, green);
   }
-  if (paper) {
-    rect(4, 3, 120, 2, ink);
-    rect(4, 123, 120, 2, ink);
-  }
   if (race) checker(89, 5, 9);
   function heading(s) {
     if (race)
@@ -136,16 +127,14 @@ function draw(g, id, data, theme, phase = 0, background = false) {
         ],
         gold,
       );
-    if (metro) rect(0, 0, 128, 18, ink);
     label(
       s,
       race || city ? 41 : 64,
       10,
-      paper ? 12 : 11,
-      race || metro ? bg : flap || hive ? gold : ink,
+      11,
+      race ? bg : hive ? gold : ink,
       race || city ? 78 : 104,
     );
-    if (paper || flap) rect(4, 18, 120, 1, paper ? ink : gold);
   }
   function stale() {
     if (data.stale) {
@@ -290,39 +279,10 @@ function draw(g, id, data, theme, phase = 0, background = false) {
           label(r.value, x, 119, 10, r.c, 23);
         }
       });
-    } else if (metro) {
-      const stops = [
-        [12, 29],
-        [31, 49],
-        [12, 70],
-        [31, 91],
-        [12, 113],
-      ];
-      path(stops, blue, 6);
-      rows.forEach((r, i) => {
-        const [x, y] = stops[i];
-        arc(x, y, 8, ink);
-        arc(x, y, 6, r.c);
-        const mid = x + 37;
-        label(r.name, mid, y - 3, 11, ink, 52);
-        strip(r, mid - 25, y + 5, 50, 4);
-        label(r.value, 110, y, 12, r.c, 32);
-      });
     } else
       rows.forEach((r, i) => {
         const y = 30 + 21 * i;
-        if (paper) {
-          label('0' + (i + 1), 14, y, 10, red);
-          label(r.name, 27, y - 2, 12, ink, 61, 'left');
-          label(r.value, 105, y, 15, r.c, 38);
-          strip(r, 27, y + 6, 60, 3);
-        } else if (flap) {
-          label(r.name, 4, y, 11, ink, 51, 'left');
-          if (sites) r.hist.forEach((c, j) => rect(57 + (j % 7) * 5, y - 6 + 7 * Math.floor(j / 7), 4, 5, c));
-          else strip(r, 57, y, 34, 9);
-          rect(94, y - 9, 32, 18, track);
-          label(r.value, 110, y, 13, r.c, 31);
-        } else if (race) {
+        if (race) {
           path(
             [
               [0, y - 9],
@@ -380,50 +340,30 @@ function draw(g, id, data, theme, phase = 0, background = false) {
         label(r.name, x, y + 25, 10, ink, 58);
         counts(r, x - 21, y + 36, 14, 10);
       });
-    } else if (flap || paper || race) {
+    } else if (race) {
       heading('PASEO');
-      const x0 = flap ? 54 : 51;
+      const x0 = 51;
       ['▶', '?', '●', '!'].forEach((s, j) => label(s, x0 + j * 20, 30, 13, status[j]));
       hosts.forEach((r, i) => {
         const y = 51 + i * 29;
-        if (race)
-          path(
-            [
-              [0, y - 12],
-              [44, y - 12],
-              [35, y + 11],
-              [0, y + 11],
-            ],
-            gold,
-          );
-        label(r.name, 21, y - 5, 10, race ? bg : ink, 38);
-        label(r.total ?? '—', 20, y + 6, 10, race ? bg : muted, 30);
-        if (paper) rect(4, y - 14, 120, 1, ink);
-        if (flap && r.total) for (let j = 0; j < 4; j++) rect(x0 - 9 + 20 * j, y - 11, 18, 22, track);
-        counts(r, x0, y, 20, 16);
-      });
-    } else if (sonar || metro) {
-      if (metro)
         path(
           [
-            [17, 0],
-            [17, 22],
-            [46, 63],
-            [17, 104],
-            [17, 128],
+            [0, y - 12],
+            [44, y - 12],
+            [35, y + 11],
+            [0, y + 11],
           ],
-          ink,
-          6,
+          gold,
         );
+        label(r.name, 21, y - 5, 10, bg, 38);
+        label(r.total ?? '—', 20, y + 6, 10, bg, 30);
+        counts(r, x0, y, 20, 16);
+      });
+    } else if (sonar) {
       hosts.forEach((r, i) => {
         const y = 22 + 41 * i,
-          x = metro ? (i === 1 ? 46 : 17) : 23;
-        if (sonar) ring(r, x, y, 17);
-        else {
-          arc(x, y, 14, ink);
-          arc(x, y, 11, bg);
-          label(r.total ?? '—', x, y, 14, ink, 21);
-        }
+          x = 23;
+        ring(r, x, y, 17);
         label(r.name, x + 44, y - 9, 11, ink, 62);
         counts(r, x + 23, y + 7, 15, 13);
       });
@@ -465,22 +405,6 @@ function draw(g, id, data, theme, phase = 0, background = false) {
     }
     const { created, merged, previousCreated, previousMerged } = data.entry;
     const scale = Math.max(1, created, merged, previousCreated, previousMerged);
-    if (paper) {
-      rect(62, 23, 1, 96, ink);
-      rect(4, 23, 120, 16, ink);
-      label('PULL REQUESTS', 64, 31, 11, bg);
-    }
-    if (metro)
-      path(
-        [
-          [0, 40],
-          [30, 40],
-          [96, 91],
-          [128, 91],
-        ],
-        ink,
-        7,
-      );
     for (let i = 0; i < 2; i++) {
       const v = i ? merged : created,
         prev = i ? previousMerged : previousCreated,
@@ -491,45 +415,36 @@ function draw(g, id, data, theme, phase = 0, background = false) {
         title = i ? 'ВЛИТО' : 'СОЗДАНО',
         change = d > 0 ? '+' + d : d < 0 ? String(d) : '= 0',
         dc = d > 0 ? green : d < 0 ? gold : muted;
-      if (orbit || hive || metro || sonar) {
-        const cx = metro ? 30 + i * 66 : sonar ? 34 + i * 60 : x,
-          y = metro ? 40 + 51 * i : sonar ? 59 + 22 * i : 66;
+      if (orbit || hive || sonar) {
+        const cx = sonar ? 34 + i * 60 : x,
+          y = sonar ? 59 + 22 * i : 66;
         if (hive) {
           hex(cx, y, 33, c);
           hex(cx, y, 30, track);
         } else {
-          const r = metro ? 20 : 26;
+          const r = 26;
           arc(cx, y, r, bg);
           arc(cx, y, r, track, 4);
           if (f) arc(cx, y, r, c, 4, -pi / 2, -pi / 2 + 2 * pi * f);
           if (sonar) arc(cx, y, 21, track, 1);
         }
-        label(v, cx, y, 23, metro ? ink : c, metro ? 35 : 43);
-        const tx = metro ? 94 - i * 63 : cx;
-        label(title, tx, metro ? y - 9 : y - (sonar ? 33 : 36), 10, ink, 59);
-        label(change, tx, metro ? y + 8 : y + (sonar ? 34 : 36), 14, dc, 54);
-      } else if (race || flap) {
+        label(v, cx, y, 23, c, 43);
+        label(title, cx, y - (sonar ? 33 : 36), 10, ink, 59);
+        label(change, cx, y + (sonar ? 34 : 36), 14, dc, 54);
+      } else if (race) {
         const y = 46 + i * 52;
-        if (race)
-          path(
-            [
-              [0, y - 23],
-              [79, y - 23],
-              [57, y + 22],
-              [0, y + 22],
-            ],
-            c,
-          );
-        else rect(3, y - 22, 63, 45, track);
-        label(v, 33, y, 32, race ? bg : c, 59);
+        path(
+          [
+            [0, y - 23],
+            [79, y - 23],
+            [57, y + 22],
+            [0, y + 22],
+          ],
+          c,
+        );
+        label(v, 33, y, 32, bg, 59);
         label(title, 99, y - 11, 10, ink, 52);
         label(change, 96, y + 7, 18, dc, 54);
-        if (flap) rect(3, y - 1, 63, 1, bg);
-      } else if (paper) {
-        label(title, x, 49, 10, ink, 58);
-        label(v, x, 73, 32, ink, 56);
-        label(change, x, 97, 16, dc, 54);
-        label('было ' + prev, x, 113, 10, muted, 56);
       } else {
         label(title, x, 29, 10, ink, 58);
         if (city) skyline(x - 24, 48, 87 - 42 * f, c);
@@ -546,11 +461,7 @@ function draw(g, id, data, theme, phase = 0, background = false) {
   const clock = !!data.clock,
     accent = clock ? blue : data.live ? pink : data.urgent ? red : data.warning ? gold : blue;
   const top = clock ? data.date.toUpperCase() : data.live ? 'ОСТАЛОСЬ' : 'ДО ВСТРЕЧИ';
-  const main = clock
-    ? data.clock
-    : data.minutes < 60
-      ? data.minutes + ' мин'
-      : Math.floor(data.minutes / 60) + 'ч ' + (data.minutes % 60) + 'м';
+  const main = clock ? data.clock : calendarDuration(data.minutes);
   const progress = clock ? Number(data.clock.split(':')[1]) / 60 : data.progress / 100;
   const info = clock ? data.subtitle : data.range;
   if (orbit || sonar) {
@@ -567,33 +478,6 @@ function draw(g, id, data, theme, phase = 0, background = false) {
     label(main, 64, y, clock ? 25 : 18, ink, 2 * r - 11);
     label(info, 64, y + 20, 10, accent, 2 * r - 18);
     label(data.title, 64, clock ? 113 : 95, 12);
-  } else if (metro) {
-    path(
-      [
-        [13, 0],
-        [13, 44],
-        [31, 63],
-        [31, 128],
-      ],
-      accent,
-      6,
-    );
-    [12, 40, 73, 94].forEach((y, i) => {
-      arc(i < 2 ? 13 : 31, y, 7, ink);
-      arc(i < 2 ? 13 : 31, y, 4, bg);
-    });
-    label(top, 72, 12, 11, ink, 99);
-    label(main, 75, 40, clock ? 30 : 24, accent, 94);
-    label(info, 83, 73, 12, ink, 84);
-    label(data.title, 83, 94, 12, ink, 84);
-    if (!clock) rect(0, 104, 128, 24, ink);
-  } else if (paper) {
-    heading(top);
-    label(data.title, 64, 34, 15);
-    rect(4, 46, 120, 1, ink);
-    label(main, 64, 66, clock ? 36 : 28, red, 117);
-    label(info, 64, 91, 12);
-    rect(4, 101, 120, 2, ink);
   } else if (hive) {
     hex(64, 52, 58, gold);
     hex(64, 52, 55, track);
@@ -602,18 +486,6 @@ function draw(g, id, data, theme, phase = 0, background = false) {
     label(info, 64, 72, 12, gold, 89);
     rect(0, 83, 128, 20, bg);
     label(data.title, 64, 93, 13);
-  } else if (flap) {
-    heading(top);
-    const parts = clock ? main.split(':') : main.split(' ');
-    parts.forEach((s, i) => {
-      const x = 32 + 64 * i;
-      rect(x - 29, 23, 58, 50, track);
-      label(s, x, 48, clock ? 40 : 32, gold, 54);
-      rect(x - 29, 48, 58, 1, bg);
-    });
-    if (clock) label(':', 64, 47, 19, gold, 8);
-    label(info, 64, 83, 11);
-    label(data.title, 64, 98, 12);
   } else if (race) {
     heading(top);
     label(main, 60, 45, clock ? 36 : 30, ink, 114);
@@ -655,7 +527,7 @@ function draw(g, id, data, theme, phase = 0, background = false) {
       rect(4, 104, 120, 3, track);
       rect(4, 104, 120 * progress, 3, accent);
     }
-    const c = metro ? bg : ink;
+    const c = ink;
     if (data.next) {
       label(data.next.time, 20, 116, 10, c, 36);
       label(data.next.name, 70, 116, 10, c, 61);

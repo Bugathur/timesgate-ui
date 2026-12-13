@@ -61,7 +61,7 @@ window.setupDashboardPlugin = function setupDashboardPlugin(id) {
     if (!ready) return;
     const slot=TG.state?.assignments?.indexOf(id) ?? -1;
     const displayed=TG.state?.screenThemes?.[slot];
-    const selection=()=>original.randomScreens && slot>=0
+    const selection=()=>slot>=0 && (original.randomScreens || TG.state?.plugins?.[id]?.rotation?.overrides?.[slot])
       ? displayed || original.screenThemes?.[slot] : value('theme') || value('globalTheme');
     const theme = selection();
     const seq=++previewRequest;
@@ -280,8 +280,12 @@ window.setupDashboardPlugin = function setupDashboardPlugin(id) {
       status.textContent='Обновление…';
       draw(await p.api('refresh',{}));
     });
-    ready=true; picture();
+    ready=true;
+    if (root.getClientRects().length && !document.hidden) picture();
   }
   p.api('config').then(draw).catch(e=>{status.textContent=e.message;});
+  window.addEventListener('tg-navigation-change',event=>{
+    if (event.detail.id==='plugin-'+id && root.isConnected) picture();
+  });
   setInterval(()=>{ if(root.isConnected && root.getClientRects().length && !document.hidden) picture(); },10000);
 };

@@ -1,0 +1,29 @@
+{
+  "id": "great-wave",
+  "name": "Great Wave",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "host-resources",
+  "full": [
+    "uptime",
+    "paseo",
+    "calendar",
+    "host-resources",
+    "github-activity"
+  ],
+  "palette": [
+    "#102846",
+    "#d8e6d3",
+    "#3b78a5",
+    "#c94d3f",
+    "#f1c77a"
+  ],
+  "full": [
+    "uptime",
+    "paseo",
+    "calendar",
+    "host-resources",
+    "github-activity"
+  ],
+  "face": "Serif"
+}

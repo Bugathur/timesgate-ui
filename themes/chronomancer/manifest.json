@@ -1,0 +1,18 @@
+{
+  "id": "chronomancer",
+  "name": "Chronomancer",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "calendar",
+  "full": ["uptime", "paseo", "calendar", "host-resources", "github-activity"],
+  "palette": [
+    "#120b08",
+    "#e8ad55",
+    "#b85d2e",
+    "#5c3022",
+    "#fff0bd"
+  ],
+  "full": ["uptime", "paseo", "calendar", "host-resources", "github-activity"],
+  "layout": "scales",
+  "face": "Serif"
+}

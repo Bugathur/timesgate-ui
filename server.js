@@ -46,12 +46,12 @@ function lanAddressFor(deviceIp) {
   return all.find(a => a.startsWith(prefix)) || all[0] || '127.0.0.1';
 }
 
-function readBody(req) {
+function readBody(req,limit=MAX_BODY) {
   return new Promise((resolve, reject) => {
     const chunks = []; let size = 0;
     req.on('data', c => {
       size += c.length;
-      if (size > MAX_BODY) { reject(new Error('Body too large')); req.destroy(); return; }
+      if (size > limit) { reject(new Error('Body too large')); req.destroy(); return; }
       chunks.push(c);
     });
     req.on('end', () => resolve(Buffer.concat(chunks)));
@@ -131,6 +131,50 @@ const server = http.createServer(async (req, res) => {
             status:res.statusCode, responseBytes, responseMs:Date.now()-started}));
         });
       }
+    }
+    if (url.pathname === '/theme-renderer.js' && req.method === 'GET') {
+      res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache'});
+      return res.end(require('./dashboard/theme-gallery').rendererScript());
+    }
+    if (url.pathname === '/api/themes' || url.pathname.startsWith('/api/themes/')) {
+      const ctx={method:req.method, path:url.pathname.slice('/api/themes'.length) || '/',
+        local:isLoopback(req), unit:req.headers['x-tg-unit']};
+      const management=!['/','/data','/apply','/settings'].includes(ctx.path) || req.method==='DELETE';
+      if(management && req.method!=='GET') {
+        const address=req.socket.remoteAddress.replace(/^::ffff:/,'');
+        const direct=['127.0.0.1','::1'].includes(address) || req.socket.remoteAddress===req.socket.localAddress;
+        if(!direct || req.headers.origin || req.headers['x-forwarded-for'] || req.headers.forwarded ||
+          req.headers['x-tg-package']!=='1') return sendJson(res,403,{error:'Direct local CLI required'});
+      }
+      if (req.method==='POST' || req.method==='PATCH') {
+        if (!req.headers['content-type']?.startsWith('application/json')) return sendJson(res,415,{error:'Ожидается JSON'});
+        try { ctx.body=JSON.parse((await readBody(req,ctx.path==='/install'?6*1024*1024:management?65536:MAX_BODY)).toString()); }
+        catch { return sendJson(res,400,{error:'Некорректный JSON'}); }
+      }
+      res.setHeader('Cache-Control','no-store');
+      const dashboard=require('./dashboard');
+      if(management) {
+        if(req.method!=='GET') ctx.local=true;
+        const result=await dashboard.packages.request(ctx,res);
+        if(res.headersSent) return;
+        if(!Buffer.isBuffer(result)) return sendJson(res,200,result);
+        res.writeHead(200,{'Content-Type':'image/gif'});
+        return res.end(result);
+      }
+      const response=dashboard.gallery(ctx,engine.units());
+      if(ctx.path==='/') Object.assign(response,dashboard.packages.catalog());
+      if (ctx.method==='POST' && ctx.path==='/apply') {
+        // A screen assigned with “show once” is not subscribed to tg.update().
+        // Send its new theme through the same unit queue without reassigning it.
+        const unit=engine.unit(ctx.unit);
+        const {widgets}=require('./dashboard/theme-settings');
+        for (const id of widgets) {
+          const targets=unit.assignments.flatMap((owner,i)=>owner===id && !unit.automatic[i] &&
+            (ctx.body.screen==='all' || ctx.body.screen===i) ? [i] : []);
+          if (targets.length && unit.screenOn) unit.update(id,true,null,targets);
+        }
+      }
+      return sendJson(res,200,response);
     }
     // Plugins: the manager at /api/plugins/…, and each plugin's own routes at /api/<id>/…
     if (url.pathname === '/api/plugins' || url.pathname.startsWith('/api/plugins/')) return await plugins.manage(req, res, url);

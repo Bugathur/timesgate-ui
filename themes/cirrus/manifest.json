@@ -1,0 +1,5 @@
+{
+  "id":"cirrus", "name":"Cirrus", "version":"1.0.0", "apiVersion":2,
+  "style":"cirrus", "widget":"calendar",
+  "palette":["#170d39","#ff9569","#ec6296","#684782","#fff6de"]
+}

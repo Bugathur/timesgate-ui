@@ -1,0 +1,15 @@
+{
+  "id": "origami-core",
+  "name": "Origami Core",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "palette": [
+    "#291020",
+    "#ff6285",
+    "#54ddff",
+    "#c197ff",
+    "#ffffbb"
+  ],
+  "widget": "host-resources",
+  "layout": "default"
+}

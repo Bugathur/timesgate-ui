@@ -1,0 +1,9 @@
+{
+  "id": "tilt",
+  "name": "Tilt",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "github-activity",
+  "palette": ["#101330", "#ff3846", "#00d7cf", "#ffbf2c", "#fff3cc"],
+  "style": "tilt"
+}

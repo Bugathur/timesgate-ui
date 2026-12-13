@@ -1,0 +1,16 @@
+{
+  "id": "gravity",
+  "name": "Gravity",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "palette": [
+    "#100e22",
+    "#ffcc44",
+    "#48ffad",
+    "#c197ff",
+    "#fff6df"
+  ],
+  "widget": "github-activity",
+  "layout": "scales",
+  "face": "Serif"
+}

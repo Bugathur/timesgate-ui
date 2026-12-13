@@ -261,7 +261,7 @@ class Unit {
   // A plugin's render() returns { speed, parts: [{ key, jobs: [{ screen, frames, x? }] }] } — see PLUGINS.md.
   // Updates run one at a time; requests that arrive meanwhile are merged into one more pass.
   // onError gets the error if this request's pass fails (the returned promise never rejects).
-  update(what = this.feed, once = false, onError = null) {
+  update(what = this.feed, once = false, onError = null, screens = null) {
     const rt = this.rt;
     // Rotation may notify us while plugins are still loading. init() schedules
     // the initial render of every active assignment once the host is ready.
@@ -273,36 +273,41 @@ class Unit {
       if (!rt.deferred.has(key)) rt.deferred.set(key, setTimeout(() => { rt.deferred.delete(key); this.update(what); }, wait));
       return Promise.resolve();
     }
-    rt.pending.set(what, { what, once, onError });
+    // A one-shot theme change must not wake other manual assignments of
+    // the same plugin. Keep it separate from coalesced automatic updates.
+    const pendingKey = screens ? what + ':' + screens.join(',') : what;
+    rt.pending.set(pendingKey, { what, once, onError, screens });
     // Publish the running promise before draining even an empty or synchronously
     // failing pass. Otherwise its return value can overwrite the reset to null.
     if (!rt.running) rt.running = Promise.resolve().then(async () => {
       let edge;
       while (rt.pending.size) {
-        const [id, job] = rt.pending.entries().next().value; rt.pending.delete(id);
-        if (!this.assignments.some((owner, i) => owner === id && (job.once || this.automatic[i]))) continue;
+        const [key, job] = rt.pending.entries().next().value; rt.pending.delete(key);
+        const id=job.what;
+        const selected=i=>!job.screens || job.screens.includes(i);
+        if (!this.assignments.some((owner, i) => owner === id && selected(i) && (job.once || this.automatic[i]))) continue;
         const generation = rt.generation;
         const valid = () => rt.generation === generation && this.assignments.includes(id) && (this.screenOn || job.once);
         try {
           const slots = this.assignments.flatMap((owner,screen) =>
-            owner===id ? [{screen, previous:rt.screenThemes[screen]}] : []);
+            owner===id && selected(screen) ? [{screen, previous:rt.screenThemes[screen]}] : []);
           const { speed, parts, edgeColor } = await host.render(id, this.id, slots);
           rt.lastRendered[id] = Date.now();
           // A one-tile plugin can occupy any slot; fixed multi-screen layouts retain their indices.
           const allJobs = parts.flatMap(p => p.jobs);
-          if (allJobs.length === 1 && allJobs[0].screen === 0) {
+          if (!job.screens && allJobs.length === 1 && allJobs[0].screen === 0) {
             parts[0].jobs = this.assignments.flatMap((owner, screen) => owner === id ? [{ ...allJobs[0], screen }] : []);
           }
           if (!valid()) continue;
           for (const { jobs } of parts) for (const j of jobs) {
-            if (this.assignments[j.screen] !== id) continue;
+            if (!selected(j.screen) || this.assignments[j.screen] !== id) continue;
             rt.urgent[j.screen] = !!j.urgent;
             if (rt.overlay?.screen === j.screen && (j.urgent || job.once)) {
               this.endOverlay(false);
               delete rt.lastSent[id];
             }
           }
-          const changed = parts.flatMap(p => p.jobs.filter(j => rt.overlay?.screen !== j.screen && this.assignments[j.screen] === id && (job.once || this.automatic[j.screen]) && rt.sent[j.screen] !== p.key)
+          const changed = parts.flatMap(p => p.jobs.filter(j => selected(j.screen) && rt.overlay?.screen !== j.screen && this.assignments[j.screen] === id && (job.once || this.automatic[j.screen]) && rt.sent[j.screen] !== p.key)
             .map(j => ({ ...j, key: p.key })));
           // Keep the existing loop running if a new one would be interrupted by the gallery.
           // Initial loads, restores and urgent or manual requests must always pass.

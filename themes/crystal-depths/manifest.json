@@ -1,0 +1,17 @@
+{
+  "id": "crystal-depths",
+  "name": "Crystal Depths",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "host-resources",
+  "full": ["uptime", "paseo", "calendar", "host-resources", "github-activity"],
+  "palette": [
+    "#050713",
+    "#70f3ff",
+    "#4e7cff",
+    "#b36dff",
+    "#e9fbff"
+  ],
+  "layout": "columns",
+  "face": "Sans Mono"
+}
