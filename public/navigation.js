@@ -1,6 +1,6 @@
 /* Navigation only changes visibility: plugin lifecycles remain on the server. */
 (() => {
-  const groups = ['Экраны', 'Контент', 'Плагины', 'Устройство', 'Настройки'];
+  const groups = ['Экраны', 'Темы', 'Контент', 'Плагины', 'Устройство', 'Настройки'];
   const header = document.querySelector('header');
   const connection = header.querySelector('.row');
   const device = document.createElement('section');

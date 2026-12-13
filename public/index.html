@@ -187,6 +187,41 @@
     <div id="found" class="list" hidden style="margin-top:10px"></div>
   </section>
 
+  <section class="wide" id="themes" data-navigation-group="Темы" translate="no">
+    <div class="th-bar">
+      <h2>Темы</h2><span id="th-count"></span>
+      <div class="th-group" id="th-mode"><button>Галерея</button><button>Все экраны</button></div>
+      <div class="th-group" id="th-size" aria-label="Размер карточек"><button>S</button><button>M</button><button>L</button></div>
+      <button id="th-pause">Пауза</button>
+    </div>
+    <div id="th-active" aria-label="Сейчас на экранах"></div>
+    <div class="th-bar">
+      <div class="th-group" id="th-widget"></div>
+      <div class="th-group" id="th-source"><button>Текущие</button><button>Демо</button></div>
+      <select id="th-scenario" aria-label="Демонстрационные данные">
+        <option value="active">Активность</option><option value="idle">Ожидание</option>
+        <option value="error">Ошибка</option><option value="auto">Автоматически</option>
+      </select>
+    </div>
+    <div class="th-bar">
+      <input id="th-search" type="search" aria-label="Поиск по названию" placeholder="Найти тему…">
+      <button id="th-animated">Анимация</button><button id="th-favorites">★ Избранные</button>
+      <select id="th-filter" aria-label="Участие в ротации">
+        <option value="all">Все темы</option><option value="on">В ротации</option>
+        <option value="off">Исключены</option><option value="used">На экранах</option>
+      </select>
+      <select id="th-sort" aria-label="Сортировка"><option value="default">По умолчанию</option><option value="asc">А — Я</option><option value="desc">Я — А</option></select>
+      <button id="th-select">Выбрать</button>
+    </div>
+    <div class="th-bar" id="th-bulk" hidden>
+      <span></span><button data-bulk="all">Выбрать найденные</button><button data-bulk="clear">Снять выбор</button>
+      <button data-bulk="favoriteMany">В избранное</button><button data-bulk="disable">Отключить выбранные</button><button data-bulk="enableAll">Включить все</button>
+      <button data-bulk="onlyFavorites">Оставить только избранные</button><button data-bulk="resetRules">Сбросить исключения экранов и виджетов</button>
+    </div>
+    <div id="th-status" role="status"></div>
+    <div id="th-catalog"></div>
+    <dialog id="th-detail" aria-labelledby="th-title"></dialog>
+  </section>
   <section class="wide" id="scenes" data-navigation-group="Экраны">
     <h2>Scenes</h2>
     <div class="chips" id="sceneList"></div>
@@ -1227,5 +1262,9 @@ window.addEventListener('load', async () => {
 <script src="clock-faces.js"></script>
 <script src="buttons.js"></script>
 <script src="ui.js"></script>
+<link rel="stylesheet" href="theme-gallery.css">
+<script src="theme-demo.js"></script>
+<script src="theme-preview.js"></script>
+<script src="theme-gallery.js"></script>
 </body>
 </html>

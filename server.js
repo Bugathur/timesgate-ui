@@ -132,6 +132,33 @@ const server = http.createServer(async (req, res) => {
         });
       }
     }
+    if (url.pathname === '/theme-renderer.js' && req.method === 'GET') {
+      res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache'});
+      return res.end(require('./dashboard/theme-gallery').rendererScript());
+    }
+    if (url.pathname === '/api/themes' || url.pathname.startsWith('/api/themes/')) {
+      const ctx={method:req.method, path:url.pathname.slice('/api/themes'.length) || '/',
+        local:isLoopback(req), unit:req.headers['x-tg-unit']};
+      if (req.method==='POST' || req.method==='PATCH') {
+        if (!req.headers['content-type']?.startsWith('application/json')) return sendJson(res,415,{error:'Ожидается JSON'});
+        try { ctx.body=JSON.parse((await readBody(req)).toString()); }
+        catch { return sendJson(res,400,{error:'Некорректный JSON'}); }
+      }
+      res.setHeader('Cache-Control','no-store');
+      const response=require('./dashboard').gallery(ctx,engine.units());
+      if (ctx.method==='POST' && ctx.path==='/apply') {
+        // A screen assigned with “show once” is not subscribed to tg.update().
+        // Send its new theme through the same unit queue without reassigning it.
+        const unit=engine.unit(ctx.unit);
+        const {widgets}=require('./dashboard/theme-settings');
+        for (const id of widgets) {
+          const targets=unit.assignments.flatMap((owner,i)=>owner===id && !unit.automatic[i] &&
+            (ctx.body.screen==='all' || ctx.body.screen===i) ? [i] : []);
+          if (targets.length && unit.screenOn) unit.update(id,true,null,targets);
+        }
+      }
+      return sendJson(res,200,response);
+    }
     // Plugins: the manager at /api/plugins/…, and each plugin's own routes at /api/<id>/…
     if (url.pathname === '/api/plugins' || url.pathname.startsWith('/api/plugins/')) return await plugins.manage(req, res, url);
     if (await plugins.route(req, res, url)) return;
