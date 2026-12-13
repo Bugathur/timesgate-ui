@@ -1,0 +1,22 @@
+{
+  "id": "rain-runner",
+  "name": "Rain Runner",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "host-resources",
+  "palette": [
+    "#06131b",
+    "#55d8db",
+    "#ffb347",
+    "#e94b62",
+    "#d8fbff"
+  ],
+  "style": "rain-runner",
+  "full": [
+    "uptime",
+    "paseo",
+    "calendar",
+    "host-resources",
+    "github-activity"
+  ]
+}

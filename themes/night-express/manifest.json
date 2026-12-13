@@ -1,0 +1,9 @@
+{
+  "id": "night-express",
+  "name": "Night Express",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "uptime",
+  "full": ["uptime", "paseo", "calendar", "host-resources", "github-activity"],
+  "palette": ["#050817", "#41d9ff", "#8468ff", "#ff4f91", "#e8f7ff"]
+}

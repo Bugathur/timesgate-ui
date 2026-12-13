@@ -1,0 +1,21 @@
+{
+  "id": "dune-rally",
+  "name": "Dune Rally",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "paseo",
+  "palette": [
+    "#221033",
+    "#ffcb58",
+    "#b24358",
+    "#ff7e44",
+    "#ffe7af"
+  ],
+  "full": [
+    "uptime",
+    "paseo",
+    "calendar",
+    "host-resources",
+    "github-activity"
+  ]
+}

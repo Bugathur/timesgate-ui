@@ -1,0 +1,15 @@
+{
+  "id": "umbra",
+  "name": "Umbra",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "host-resources",
+  "palette": [
+    "#10091c",
+    "#ffb96b",
+    "#f66545",
+    "#775bb0",
+    "#fff4da"
+  ],
+  "style": "umbra"
+}

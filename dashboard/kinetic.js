@@ -1,3 +1,4 @@
+const {calendarDuration} = require('./duration');
 const { sin, cos, PI, abs, round, max, min } = Math,
   T = 2 * PI;
 const W = '#fff9e6',
@@ -27,19 +28,36 @@ const palettes = Object.fromEntries(
   Object.entries(scenes).map(([name, {colors}]) => [name, colors.split(' ').map((c) => '#' + c)]),
 );
 const widgets = ['uptime', 'paseo', 'calendar', 'host-resources', 'github-activity'];
-module.exports = { palettes, draw };
-function draw(g, id, data, theme, t) {
+const {compile}=require('./theme-program');
+function register(pkg) {
+  const {name,widget,layout,face,palette,tree}=pkg;
+  if(pkg.digest){
+    scenes[name]={palette,widget,illustrated:true,hybrid:require('../hybrid/player').player(pkg)};
+    if(tree)Object.assign(scenes[name],{full:pkg.full,run:compile(tree),face,style:pkg.style});
+    palettes[name]=palette;
+    return;
+  }
+  scenes[name]={full:pkg.full,palette,widget,layout,face,illustrated:true,run:compile(tree),};
+  palettes[name]=palette;
+}
+function remove(name) { delete scenes[name]; delete palettes[name]; }
+for (const pkg of require('./theme-packages').seeds) register(pkg);
+module.exports = { palettes, draw, register, remove, scenes };
+function draw(g, id, data, theme, t, scene=scenes[theme]) {
   t %= 1;
-  const {widget: primary, light} = scenes[theme],
+  if(id==='calendar' && !data.clock) data={...data,duration:calendarDuration(data.minutes)};
+  if(scene.hybrid && !scene.full?.includes(id))return scene.hybrid(g,id,data,t);
+  if(scene.hybrid)data={...data,...require('../hybrid/engine').signals(id,data)};
+  const {widget: primary, light} = scene,
     widget = widgets.indexOf(id);
-  const [B, C, D, E, F] = palettes[theme];
+  const [B, C, D, E, F] = scene.palette || palettes[theme];
   const ink = light ? D : W,
     accent = light ? D : C;
   const siteColors = light
     ? { up: '#007046', down: '#b8163b', warn: '#a06000', unknown: '#646778' }
     : { up: mint, down: red, warn: gold, unknown: grey };
-  const sites = id === 'uptime' ? data.rows : [];
-  const nodes = id === 'paseo' ? data.rows : [];
+  const sites = id === 'uptime' ? data.rows || [] : [];
+  const nodes = id === 'paseo' ? data.rows || [] : [];
   const names = Array.from({ length: 5 }, (_, i) => sites[i]?.name || '');
   const status = names.map((_, i) => siteColors[sites[i]?.state] || grey);
   const history = names.map((_, i) =>
@@ -88,7 +106,8 @@ function draw(g, id, data, theme, t) {
   }[theme];
   g.save();
   g.lineJoin = g.lineCap = 'round';
-  rect(0, 0, 128, 128, B);
+  if(scene.hybrid)scene.hybrid(g,id,data,t,true);
+  else rect(0, 0, 128, 128, B);
   // Keep each scene's native composition where its full data fits.
   const native =
     id === primary &&
@@ -101,7 +120,9 @@ function draw(g, id, data, theme, t) {
           : widget === 3
             ? !!data.metrics
             : !!data.entry);
-  if (native || (widget === 1 && theme === 'Bento Shift')) paint();
+  if (scene.full?.includes(id)) object(0,0,128,128,C,T*t,pressure);
+  else if (scene.illustrated) illustrated();
+  else if (native || (widget === 1 && theme === 'Bento Shift')) paint();
   else panel();
   g.restore();
   return true;
@@ -135,12 +156,15 @@ function draw(g, id, data, theme, t) {
   }
   function tx(str, x, y, size, c = W, width = 124, font = 'Sans') {
     if (artOnly) return;
-    g.font = 'bold ' + size + 'px "DejaVu ' + font + '"';
+    if(scene.hybrid && !scene.face){
+      const family={fjord:'oswald',pelagia:'comfortaa',umbra:'exo-2'}[scene.style];
+      g.font=(family==='oswald'?'600 ':'700 ')+size+'px "'+family+'","'+family+'Cyr","DejaVu Sans"';
+    }else g.font = 'bold ' + size + 'px "DejaVu ' + (scene.hybrid?scene.face:font) + '"';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = c;
     let v = String(str ?? '');
-    if (v.length > 5 && g.measureText(v).width > width * 1.35 && !/^[+–−-]?\d+$/.test(v)) {
+    if (v !== data.duration && v.length > 5 && g.measureText(v).width > width * 1.35 && !/^[+–−-]?\d+$/.test(v)) {
       while (v.length > 1 && g.measureText(v + '…').width > width * 1.25) v = v.slice(0, -1);
       v += '…';
     }
@@ -212,6 +236,159 @@ function draw(g, id, data, theme, t) {
       offLabel: nodes[i]?.status || 'PASEO OFF',
       color: { offline: grey, ask: gold, error: red, work: blue, rest: mint }[mode],
     };
+  }
+
+  function object(x, y, w, h, color, q, level, sleep = false) {
+    g.save();
+    try {
+      g.translate(x,y);
+      scene.run({__proto__:null,data,w,r:h/2,color,q,level,sleep,W,K,B,C,D,E,F,gold,red,blue,grey,mint,t,pressure,id,
+        draw:{rect,oval,dot,path,poly,tx,translate:(dx,dy)=>g.translate(dx,dy)}});
+    } catch (error) {
+      if (scene.strict) throw error;
+      if(scene.full?.includes(id)) tx("!",64,64,28,red);
+      else dot(w/2,0,3,color);
+    } finally { g.restore(); }
+  }
+  function illustrated() {
+    const face = scene.face;
+    if (widget === 2) {
+      if (!data.clock) return panel();
+      const hour = Number(data.clock.split(':')[0]) || 0;
+      tx(data.date, 64, 9, 12, C, 106);
+      object(9, 35, 110, 36, data.stale ? grey : C, 2 * a, hour / 24);
+      tx(data.clock, 64, 73, 36, W, 123, face);
+      tx(data.title, 64, 99, 15, C);
+      tx(data.subtitle, 64, 117, 13);
+      if (data.stale) tx('!', 120, 9, 16, gold);
+      return;
+    }
+    if (widget === 0) {
+      if (!sites.length) return unavailable('НЕТ САЙТОВ');
+      sites.slice(0, 5).forEach(({ name, state }, i) => {
+        const y = ((i + 0.5) * 128) / min(5, sites.length),
+          q = 2 * a - i * 1.6;
+        tx(name, 17, y, 11, W, 32, face);
+        if (scene.layout === 'snake') {
+          const down = state === 'down';
+          history[i].forEach((color, k) => {
+            const dy = down ? k * 0.42 : 5 * sin(q - k * 0.52);
+            oval(37 + 5.25 * k, y + dy, 2.25, 2 + k * 0.19, color);
+          });
+          const cy = y + (down ? 6 + sin(a) : 5 * sin(q - 7));
+          oval(117, cy, 9, 7, status[i]);
+          dot(119, cy - 2, 4, K);
+          if (down) tx('×', 119, cy - 2, 10);
+          else dot(120, cy - 2, 2, W);
+          if (state === 'warn') tx('!', 110, cy - 6, 10, gold);
+        } else {
+          object(
+            37,
+            y,
+            25,
+            18,
+            status[i],
+            state === 'down' ? 0.15 * sin(a) : q,
+            state === 'up' ? 1 : 0.2,
+            state === 'down',
+          );
+          history[i].forEach((color, k) => rect(64 + k * 4.5, y - 4, 3, k === 13 ? 11 : 8, color));
+        }
+      });
+      return;
+    }
+    if (widget === 1) {
+      if (!nodes.length) return unavailable('PASEO OFF');
+      nodes.slice(0, 3).forEach(({ name, agents: countsHere }, i) => {
+        const state = activity(i),
+          ask = state.mode === 'ask',
+          rest = !state.running && !ask;
+        const hash = Array.from(name || '').reduce((n, ch) => (31 * n + ch.charCodeAt(0)) >>> 0, 0);
+        const q = a * min(5, max(ask ? 2 : 1, state.running)) + (hash % 17);
+        const color =
+          state.mode === 'offline'
+            ? grey
+            : ask
+              ? gold
+              : state.mode === 'error'
+                ? red
+                : [blue, C, E, mint][hash % 4];
+        if (scene.layout === 'columns') {
+          const x = 22 + 42 * i;
+          tx(name, x, 9, 12, W, 40);
+          object(x - 20, 50 + (rest ? 2 : 9) * sin(q), 40, 32, color, q, rest ? 0.1 : 1, rest);
+          if (ask) tx('?', x, 23 + 2 * sin(3 * a), 16, gold);
+          if (!countsHere) tx(state.offLabel, x, 101, 11, grey, 40);
+          else
+            countsHere.forEach((v, k) =>
+              tx(v, x + (k % 2 ? 10 : -10), 90 + 23 * (k >> 1), 16, [blue, gold, mint, red][k], 19),
+            );
+        } else {
+          const y = 22 + 42 * i;
+          object(3, y, 41, 31, color, q, rest ? 0.1 : min(1, 0.4 + state.running * 0.2));
+          tx(name, 82, y - 10, 13, W, ask ? 59 : 80);
+          if (ask) tx('?', 117, y - 10 + 2 * sin(3 * a), 16, gold);
+          if (countsHere) counts(i, 55, y + 9);
+          else tx(state.offLabel, 86, y + 9, 12, grey, 80);
+        }
+      });
+      return;
+    }
+    if (widget === 3) {
+      tx(data.name, 64, 9, 14, C);
+      if (!data.metrics) return unavailable(data.status);
+      times(5, (i) => {
+        const y = 27 + i * 22,
+          level = load[i] / 100;
+        tx(metrics[i], 16, y, 10, W, 31, face);
+        const color = load[i] >= 90 ? red : [C, blue, D, gold, E][i];
+        if (values[i] !== null) object(34, y, 13 + level * 37, 16, color, 2 * a - i, level);
+        tx(
+          value(i) + (values[i] !== null && !metrics[i].endsWith('TEMP') ? '%' : ''),
+          106,
+          y,
+          17,
+          pci(i),
+          42,
+          face,
+        );
+      });
+      return;
+    }
+    if (!data.entry) return unavailable(data.message);
+    if (scene.layout !== 'scales') period(9);
+    else {
+      tx(data.week ? 'НЕД.   PR   ПРОШЛ.' : 'СЕГ.   PR   ВЧЕРА', 60, 8, 10, gold, 108);
+      dot(120, 8, 4, data.stale ? gold : mint);
+    }
+    times(2, (i) => {
+      const y = 44 + i * 54;
+      if (scene.layout !== 'scales') {
+        tx(i ? 'Влито' : 'Создано', 32, y - 15, 12, W, 61);
+        tx(pr[i], 17, y + 9, 25, W, 32);
+        tx(diff(i), 49, y + 9, 16, sign(i), 30);
+        object(67, y, 56, 36, C, a * (delta[i] > 0 ? 3 : 1), min(1, pr[i] / 10));
+        return;
+      }
+      const tilt = Math.sign(delta[i]) * (6 - 5 * cos(a) * ((1 + cos(a)) / 2) ** 3) + sin(a) * 0.9;
+      poly(E, 49, y + 19, 64, y - 6, 79, y + 19);
+      path(gold, 3, 19, y + tilt, 109, y - tilt);
+      dot(64, y, 5, gold);
+      dot(64, y, 2, K);
+      for (const s of [-1, 1]) {
+        const x = 64 + s * 45,
+          z = y - s * tilt;
+        path(W, 1, x, z, x - 16, z + 12, x + 16, z + 12, x, z);
+        poly(s < 0 ? sign(i) : E, x - 18, z + 10, x + 18, z + 10, x + 11, z + 17, x - 11, z + 17);
+        tx(s < 0 ? pr[i] : i ? previousMerged : previousCreated, x, y - 15, 17, s < 0 ? W : E, 37);
+      }
+      tx(i ? 'MRG' : 'NEW', 64, y - 12, 10);
+      tx(delta[i] > 0 ? '↑' : delta[i] < 0 ? '↓' : '=', 64, y + 12, 14);
+    });
+  }
+  function unavailable(message) {
+    object(14, 55, 100, 42, grey, a, 0.15, true);
+    tx(message || 'НЕТ ДАННЫХ', 64, 98, 14, grey);
   }
 
   function office() {
@@ -738,9 +915,13 @@ function draw(g, id, data, theme, t) {
   // Artwork bounds exclude the native captions. Portrait scenes use the side
   // of the panel, landscape scenes share a strip above or below the readout.
   function panel() {
-    const {bounds:[x,y,w,h], face, reverse, repeat, cropTop} = scenes[theme];
+    const {bounds:[x,y,w,h] = [0,0,128,64], face, reverse, repeat, cropTop} = scene;
     const portrait = w <= h || repeat;
     function picture(left, top, width, height) {
+      if (scene.illustrated) {
+        object(left + 4, top + height / 2, width - 8, height - 14, data.stale ? grey : C, 2 * a, pressure);
+        return;
+      }
       g.save();
       g.beginPath();
       g.rect(left, top, width, height);
@@ -803,8 +984,7 @@ function draw(g, id, data, theme, t) {
         picture(0, 0, side, 56);
         const cx = (128 + side) / 2;
         tx(data.live ? 'ОСТАЛОСЬ' : 'ДО ВСТРЕЧИ', cx, 9, 11, alert, 124 - side);
-        tx(data.minutes, cx, 31, 31, ink, 123 - side, face);
-        tx('МИН', cx, 50, 10, alert);
+        tx(data.duration, cx, 36, data.minutes >= 60 ? 18 : 21, ink, 123 - side, face);
         rect(4, 58, 120, 4, light ? '#c1986d' : '#485064');
         rect(4, 58, 120 * pressure, 4, alert);
         tx(data.title, 64, 73, 14, ink, 120, face);

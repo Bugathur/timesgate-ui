@@ -1,0 +1,21 @@
+{
+  "id": "solar-bloom",
+  "name": "Solar Bloom",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "host-resources",
+  "palette": [
+    "#102619",
+    "#ffd240",
+    "#429346",
+    "#ff8d23",
+    "#fff4bf"
+  ],
+  "full": [
+    "uptime",
+    "paseo",
+    "calendar",
+    "host-resources",
+    "github-activity"
+  ]
+}

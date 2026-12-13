@@ -267,3 +267,19 @@ test('each Paseo scene keeps three hosts visible during an outage and animates a
     assert.ok(item.gif.length < 200 * 1024);
   }
 });
+
+test('illustrated themes retain individual samples and distinguish unavailable data from zero', () => {
+  for (const theme of ['Serpentarium', 'Origami Core', 'Gravity', 'Parliament']) {
+    const site = history => pixels(theme, 'uptime', 0, { rows: [{ name: 'API', state: 'up', history }] });
+    const good = Array(14).fill('up');
+    for (let i = 0; i < 14; i++) assert.notDeepEqual(site(good), site(good.with(i, 'down')), theme);
+    assert.deepEqual(site(['warn']), site([...Array(13), 'warn']));
+    const resource = v => pixels(theme, 'host-resources', 0, { name: 'Atlas', metrics: [['CPU', v]] });
+    assert.notDeepEqual(resource(null), resource(0));
+    const host = q => pixels(theme, 'paseo', 0, { rows: [{ name: 'Delta', agents: [107, q, 123, 1] }] });
+    assert.notDeepEqual(host(0), host(1));
+    const github = v => pixels(theme, 'github-activity', 0, { entry: { ...entry, previousMerged: v } });
+    assert.notDeepEqual(github(3), github(4));
+    assert.notDeepEqual(github(4), github(5));
+  }
+});

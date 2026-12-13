@@ -287,3 +287,30 @@ module.exports.gallery = require('./theme-gallery').gallery(shared,active,edgeCo
   Object.assign(shared,next);
   if (redraw) for (const {tg} of active.values()) tg.update();
 });
+
+// A package update keeps assignments, rotation deadlines and manual slots intact.
+module.exports.packages=require('./theme-registry').registry(edgeColors,name=>{
+  if(shared.theme===name || shared.screenThemes?.includes(name)) return false;
+  if(Object.values(shared.unitRounds || {}).some(r=>r.row.includes(name))) return false;
+  if(Object.values(shared.themePreferences?.units || {}).some(row=>row.some(s=>s.pinned===name || s.manual===name))) return false;
+  if([...active.values()].some(a=>a.settings.theme===name)) return false;
+  return !units().some(u=>Object.values(require("../engine").unit(u.id).rt.screenThemes).includes(name));
+},(name,removed)=>{
+  require('./art').invalidate(name);
+  if(removed) {
+    const next=rotation.restore(shared,themes,units());
+    if(next!==shared) {
+      write('dashboard',next);
+      Object.assign(shared,next);
+    }
+    return;
+  }
+  for(const {id:unitId} of units()) {
+    const unit=require('../engine').unit(unitId);
+    if(!unit.screenOn) continue;
+    for(const id of active.keys()) {
+      const slots=unit.assignments.flatMap((owner,i)=>owner===id && unit.rt?.screenThemes[i]===name?[i]:[]);
+      if(slots.length) unit.update(id,true,null,slots);
+    }
+  }
+});

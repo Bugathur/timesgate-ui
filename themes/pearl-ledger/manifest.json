@@ -1,0 +1,15 @@
+{
+  "id": "pearl-ledger",
+  "name": "Pearl Ledger",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "palette": [
+    "#091629",
+    "#f79dc9",
+    "#50e0c3",
+    "#935192",
+    "#fff4ca"
+  ],
+  "widget": "github-activity",
+  "layout": "default"
+}

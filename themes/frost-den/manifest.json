@@ -1,0 +1,21 @@
+{
+  "id": "frost-den",
+  "name": "Frost Den",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "calendar",
+  "palette": [
+    "#111634",
+    "#ff803b",
+    "#4261aa",
+    "#96ddff",
+    "#fff4de"
+  ],
+  "full": [
+    "uptime",
+    "paseo",
+    "calendar",
+    "host-resources",
+    "github-activity"
+  ]
+}

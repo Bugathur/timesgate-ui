@@ -1,3 +1,4 @@
+const {calendarDuration} = require('./duration');
 const kinetic = require('./kinetic');
 const {styles,palettes,backdrop} = require('./styles');
 const motion = require('./motion');
@@ -33,7 +34,7 @@ function drawTile(canvas, id, data, theme, phase, background = false) {
     g.fillStyle = color;
     g.textAlign = align;
     const chars = Array.from(String(s).replace(/\s+/g,' ').slice(0,100));
-    if (font && size>=19 && g.measureText(chars.join('')).width > max) {
+    if ((font || id==='calendar') && size>=19 && g.measureText(chars.join('')).width > max) {
       size=Math.floor(size*max/g.measureText(chars.join('')).width);
       g.font='bold '+size+'px "'+face+'"';
     }
@@ -145,7 +146,7 @@ function drawTile(canvas, id, data, theme, phase, background = false) {
     } else {
       const accent=data.live?violet:data.urgent?red:data.warning?gold:blue;
       centered(data.live?'ОСТАЛОСЬ':'ДО ВСТРЕЧИ',14,10,muted);
-      const duration=data.minutes<60?data.minutes+' мин':Math.floor(data.minutes/60)+'ч '+(data.minutes%60)+'м';
+      const duration=calendarDuration(data.minutes);
       const durationSize = font==='serif' ? (duration.length>6?20:25) : duration.length>6?22:29;
       centered(duration,49,durationSize,data.urgent&&dim&&!data.live?ink:accent);
       centered(data.range,68,14);
@@ -217,4 +218,17 @@ function drawFrame(canvas, id, data, theme, elapsed) {
     return drawTile(canvas, id, data, theme, period ? Math.floor(elapsed / delay) % 8 : 0);
   } finally { g.restore(); }
 }
-module.exports = {themes, timing, drawTile, drawFrame, motionFrame};
+const installed=new Set();
+function syncPackages(packages) {
+  for(const name of installed) {
+    kinetic.remove(name);
+    delete themes[name];
+  }
+  installed.clear();
+  for(const pkg of packages) {
+    kinetic.register(pkg);
+    themes[pkg.name]=pkg.palette;
+    installed.add(pkg.name);
+  }
+}
+module.exports = {syncPackages,themes, timing, drawTile, drawFrame, motionFrame};

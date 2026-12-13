@@ -10,11 +10,16 @@ const rotation = require('./rotation');
 let bundle;
 function rendererScript() {
   if (!bundle) {
-    const modules = ['kinetic','styles','layouts','motion','renderer'].map(name=>{
+    const modules = ['duration','../hybrid/engine','../hybrid/type','../hybrid/cirrus/field','../hybrid/cirrus-live',
+      '../hybrid/sunbreak/cast','../hybrid/sunbreak/scene',
+      ...require('../hybrid/player').studioStyles.map(id=>'../hybrid/'+id+'/scene'),'../hybrid/player',
+      'theme-program','kinetic','styles','layouts','motion','renderer'].map(name=>{
       const source=fs.readFileSync(path.join(__dirname,name+'.js'),'utf8');
-      return '(function(module,require){\n'+source+'\nmodules["./'+name+'"]=module.exports;\n})({},id=>modules[id]);';
+      const key=name.startsWith('../')?name:'./'+name;
+      const base=JSON.stringify(path.posix.dirname(key)+'/');
+      return '(function(module,require){\n'+source+'\nmodules["'+key+'"]=module.exports;\n})({},id=>modules[id.startsWith("./")?'+base+'+id.slice(2):id.replace(/^(?:\\.\\.\\/)+dashboard\\//,"./")]);';
     });
-    bundle='(()=>{const modules={};\n'+modules.join('\n')+'\nwindow.TGRenderer=modules["./renderer"];})();';
+    bundle='(()=>{const modules={"./theme-packages":'+JSON.stringify({seeds:require('./theme-packages').seeds})+'};\n'+modules.join('\n')+'\nwindow.TGRenderer=modules["./renderer"];window.TGRenderer.fonts='+JSON.stringify(require('../hybrid/fonts.cjs').browser())+';})();';
   }
   return bundle;
 }

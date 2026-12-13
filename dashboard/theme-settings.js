@@ -2,7 +2,7 @@ const { check, number } = require('./common');
 const { themes } = require('./renderer');
 
 const widgets = ['uptime','paseo','calendar','host-resources','github-activity'];
-const names = Object.keys(themes);
+
 const positions = [0,1,2,3,4];
 
 function preferences(state, unit) {
@@ -16,10 +16,11 @@ function preferences(state, unit) {
 
 function allowed(p, widget, screen) {
   const blocked = new Set([...p.excluded, ...(p.byWidget[widget] || []), ...(screen.excluded || [])]);
-  return names.filter(name => !blocked.has(name));
+  return Object.keys(themes).filter(name => !blocked.has(name));
 }
 
 function edit(state, units, unit, body) {
+  const names = Object.keys(themes);
   const p = preferences(state, unit);
   check(body?.revision === p.revision, 'Настройки уже изменены. Обновите каталог.', 409);
   const target = units.find(u => u.id === unit);

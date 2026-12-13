@@ -1,0 +1,21 @@
+{
+  "id": "reed-strike",
+  "name": "Reed Strike",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "uptime",
+  "palette": [
+    "#08182b",
+    "#7af5dd",
+    "#186685",
+    "#ffb043",
+    "#ffe9cf"
+  ],
+  "full": [
+    "uptime",
+    "paseo",
+    "calendar",
+    "host-resources",
+    "github-activity"
+  ]
+}

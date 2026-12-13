@@ -1,0 +1,21 @@
+{
+  "id": "tidal-sail",
+  "name": "Tidal Sail",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "github-activity",
+  "palette": [
+    "#031831",
+    "#44e8fa",
+    "#18649c",
+    "#fc5654",
+    "#fff6dc"
+  ],
+  "full": [
+    "uptime",
+    "paseo",
+    "calendar",
+    "host-resources",
+    "github-activity"
+  ]
+}

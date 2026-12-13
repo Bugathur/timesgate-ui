@@ -46,12 +46,12 @@ function lanAddressFor(deviceIp) {
   return all.find(a => a.startsWith(prefix)) || all[0] || '127.0.0.1';
 }
 
-function readBody(req) {
+function readBody(req,limit=MAX_BODY) {
   return new Promise((resolve, reject) => {
     const chunks = []; let size = 0;
     req.on('data', c => {
       size += c.length;
-      if (size > MAX_BODY) { reject(new Error('Body too large')); req.destroy(); return; }
+      if (size > limit) { reject(new Error('Body too large')); req.destroy(); return; }
       chunks.push(c);
     });
     req.on('end', () => resolve(Buffer.concat(chunks)));
@@ -139,13 +139,30 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/themes' || url.pathname.startsWith('/api/themes/')) {
       const ctx={method:req.method, path:url.pathname.slice('/api/themes'.length) || '/',
         local:isLoopback(req), unit:req.headers['x-tg-unit']};
+      const management=!['/','/data','/apply','/settings'].includes(ctx.path) || req.method==='DELETE';
+      if(management && req.method!=='GET') {
+        const address=req.socket.remoteAddress.replace(/^::ffff:/,'');
+        const direct=['127.0.0.1','::1'].includes(address) || req.socket.remoteAddress===req.socket.localAddress;
+        if(!direct || req.headers.origin || req.headers['x-forwarded-for'] || req.headers.forwarded ||
+          req.headers['x-tg-package']!=='1') return sendJson(res,403,{error:'Direct local CLI required'});
+      }
       if (req.method==='POST' || req.method==='PATCH') {
         if (!req.headers['content-type']?.startsWith('application/json')) return sendJson(res,415,{error:'Ожидается JSON'});
-        try { ctx.body=JSON.parse((await readBody(req)).toString()); }
+        try { ctx.body=JSON.parse((await readBody(req,ctx.path==='/install'?6*1024*1024:management?65536:MAX_BODY)).toString()); }
         catch { return sendJson(res,400,{error:'Некорректный JSON'}); }
       }
       res.setHeader('Cache-Control','no-store');
-      const response=require('./dashboard').gallery(ctx,engine.units());
+      const dashboard=require('./dashboard');
+      if(management) {
+        if(req.method!=='GET') ctx.local=true;
+        const result=await dashboard.packages.request(ctx,res);
+        if(res.headersSent) return;
+        if(!Buffer.isBuffer(result)) return sendJson(res,200,result);
+        res.writeHead(200,{'Content-Type':'image/gif'});
+        return res.end(result);
+      }
+      const response=dashboard.gallery(ctx,engine.units());
+      if(ctx.path==='/') Object.assign(response,dashboard.packages.catalog());
       if (ctx.method==='POST' && ctx.path==='/apply') {
         // A screen assigned with “show once” is not subscribed to tg.update().
         // Send its new theme through the same unit queue without reassigning it.

@@ -24,3 +24,4 @@ function themeDemo(mode) {
     'github-activity':{slides:github,seconds:20}
   };
 }
+if (typeof module !== 'undefined') module.exports=themeDemo;

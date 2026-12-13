@@ -1,5 +1,6 @@
 const { createCanvas } = require('@napi-rs/canvas');
 const { quantize, GIFEncoder, applyPalette } = require('gifenc');
+const kinetic=require('./kinetic');
 const crypto = require('node:crypto');
 
 const {lazyGif} = require('./motion-gif');
@@ -9,6 +10,10 @@ function tile(id, data, theme, phase, background) {
 }
 
 // Keep recent immutable encodings for the device while commands wait in its shared queue.
+const redraws=new Map();
+function invalidate(name) {
+  redraws.set(name,(redraws.get(name) || 0)+1);
+}
 function artwork(id) {
   const cache = new Map();
   function render(data, theme, animate, base) {
@@ -18,13 +23,19 @@ function artwork(id) {
     const scene = timing(id, theme);
     const moving = animate && scene.moving;
     if (!moving && (loop || !['calendar','paseo'].includes(id))) animate=false;
-    const key = crypto.createHash('sha256').update(JSON.stringify([id,theme,animate,data,base])).digest('hex').slice(0,24);
+    const version=kinetic.scenes[theme];
+    const key = crypto.createHash('sha256').update(JSON.stringify([id,theme,animate,data,base,redraws.get(theme)])).digest('hex').slice(0,24);
     if (cache.has(key)) return cache.get(key);
     if (moving) {
       const slides = loop ? data.slides : [data];
       const period=scene.period;
       const speed = loop ? data.seconds*1000 : period;
-      const paint = (canvas,slide,t) => motionFrame(canvas,id,slide,theme,t);
+      // A queued lazy encoding must finish with its original drawing program.
+      const paint = (canvas,slide,t) => {
+        if (!version?.illustrated) return motionFrame(canvas,id,slide,theme,t);
+        kinetic.draw(canvas.getContext('2d'),id,slide,theme,t,version);
+        return canvas;
+      };
       const first = paint(createCanvas(128,128),slides[0],0);
       const gif = lazyGif(slides,paint,speed,period);
       const job = {screen:0, frames:[first], urgent:!!data.urgent};
@@ -65,4 +76,4 @@ function artwork(id) {
   render.find = key => cache.get(key);
   return render;
 }
-module.exports = {tile, themes, artwork, motionFrame};
+module.exports = {invalidate,tile, themes, artwork, motionFrame};

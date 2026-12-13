@@ -1,3 +1,4 @@
+const {calendarDuration} = require('./duration');
 const kinetic = require('./kinetic');
 const { PI, sin, cos, floor, round, sqrt, abs, pow, min, max } = Math,
   T = 2 * PI;
@@ -656,9 +657,8 @@ function draw(g, id, data, theme, colors, t) {
       rect(8, 21, 112, 78, '#fff7f1f5');
       rect(20, 22, 88, 1, '#e990ad');
       text(data.live ? 'ОСТАЛОСЬ' : 'ДО ВСТРЕЧИ', 64, 33, 10, muted, 100, 'Serif');
-      const m = data.minutes;
       text(
-        m < 60 ? m + ' мин' : Math.floor(m / 60) + 'ч ' + (m % 60) + 'м',
+        calendarDuration(data.minutes),
         64,
         52,
         24,

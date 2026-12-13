@@ -1,0 +1,15 @@
+{
+  "id": "bog-choir",
+  "name": "Bog Choir",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "palette": [
+    "#071e1c",
+    "#b6f453",
+    "#39baa0",
+    "#ff8649",
+    "#fff3ac"
+  ],
+  "widget": "paseo",
+  "layout": "columns"
+}

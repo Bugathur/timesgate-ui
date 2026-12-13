@@ -1,0 +1,53 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Times Gate · Shader Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#080b12;color:#f4f3ea;font:16px system-ui;max-width:1140px;padding:5vw 3vw}
+h1{font-size:clamp(32px,5vw,62px);letter-spacing:-.05em;margin:8px 0 24px}small{color:#69e8c2;letter-spacing:.18em}
+section,nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center}nav{margin:0 0 35px}
+article{flex:1;min-width:245px}canvas{width:100%;image-rendering:pixelated;display:block;border-radius:8px}article.native canvas{width:128px;margin:auto}
+select,button{background:#171f2d;color:white;padding:10px 14px;border:1px solid #354354;border-radius:8px;font:inherit;cursor:pointer}
+h2{font-size:18px;margin-bottom:5px}p,label{color:#abb7ca;line-height:1.55}input{accent-color:#69e8c2}input[type=range]{width:100%;margin-top:32px}
+</style>
+<small>TIMES GATE 2 &nbsp; / &nbsp; WEBGL 2</small><h1>Живой свет</h1>
+<nav><select id="widget" aria-label="Виджет"><option value="calendar">Календарь</option><option value="host-resources">Ресурсы</option><option value="uptime">Сайты</option><option value="paseo">Paseo</option><option value="github-activity">GitHub</option></select>
+<select id="mode" aria-label="Сценарий"><option value="active">Работа</option><option value="idle">Покой</option><option value="error">Ошибка</option></select>
+<button id="pause">Пауза</button><label><input id="show" type="checkbox" checked> Данные</label><label><input id="native" type="checkbox"> 128 × 128</label></nav>
+<section></section><input id="scrub" aria-label="Фаза" type="range" min="0" max="4999" value="0">
+<p id="info">Демоданные · Цикл 5 секунд · Перетащите ползунок для покадрового просмотра.</p>
+<script>
+/*BUNDLE*/
+const $=id=>document.getElementById(id);
+let start=performance.now(),paused=false;
+window.ready=(async()=>{
+ await Promise.all(typefaces.map(async ({family,src,weight,range})=>{
+  const font=new FontFace(family,'url(data:font/woff2;base64,'+src+')',{weight,unicodeRange:range});
+  document.fonts.add(await font.load());
+ }));
+ const scenes=Object.keys(sources).map((name,i)=>{
+  const el=document.createElement('article');
+  el.innerHTML='<canvas></canvas><h2>'+['01 &nbsp; Полярная ночь','02 &nbsp; Пелагия','03 &nbsp; Горизонт событий'][i]+'</h2>';
+  document.querySelector('section').append(el);
+  return {name,el,draw:hybrid(el.firstChild,{[name]:sources[name]})};
+ });
+ function frame(now){
+  if(!paused)$('scrub').value=(now-start)%5000;
+  const id=$('widget').value,d=themeDemo($('mode').value)[id];
+  for(const s of scenes){
+   s.el.classList.toggle('native',$('native').checked);
+   s.draw(s.name,id,d.slides?.[0]||d,$('scrub').value/5000,$('show').checked);
+  }
+ }
+ function toggle(stop){
+  paused=stop;$('pause').textContent=paused?'Продолжить':'Пауза';
+  start=performance.now()-Number($('scrub').value);
+ }
+ $('pause').onclick=()=>toggle(!paused);
+ $('scrub').oninput=()=>toggle(true);
+ function tick(now){frame(now);requestAnimationFrame(tick)}
+ if(!location.hash)requestAnimationFrame(tick);
+ window.renderSample=(i,id,d,t,show)=>{
+  const s=scenes[i];s.draw(s.name,id,d,t,show);
+  return s.el.firstChild.toDataURL().split(',')[1];
+ };
+})().catch(e=>{$('info').textContent=e.message;throw e});
+</script></html>

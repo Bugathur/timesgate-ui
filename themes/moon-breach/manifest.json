@@ -1,0 +1,15 @@
+{
+  "id": "moon-breach",
+  "name": "Moon Breach",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "palette": [
+    "#06162e",
+    "#64e7fa",
+    "#328bc9",
+    "#143563",
+    "#ffc46c"
+  ],
+  "widget": "calendar",
+  "layout": "default"
+}

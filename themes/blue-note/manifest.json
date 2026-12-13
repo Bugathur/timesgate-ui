@@ -1,0 +1,29 @@
+{
+  "id": "blue-note",
+  "name": "Blue Note",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "github-activity",
+  "full": [
+    "uptime",
+    "paseo",
+    "calendar",
+    "host-resources",
+    "github-activity"
+  ],
+  "palette": [
+    "#071321",
+    "#38d9e8",
+    "#f2b35f",
+    "#d85c71",
+    "#e8f4ec"
+  ],
+  "full": [
+    "uptime",
+    "paseo",
+    "calendar",
+    "host-resources",
+    "github-activity"
+  ],
+  "face": "Sans Mono"
+}

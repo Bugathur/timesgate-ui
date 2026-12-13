@@ -8,10 +8,11 @@ const { themes,drawFrame,timing }=fromProject('./dashboard/renderer');
 const { artwork }=fromProject('./dashboard/art');
 const { createCanvas }=fromProject('@napi-rs/canvas');
 const { GIFEncoder,quantize,applyPalette }=fromProject('gifenc');
+async function main(){
 let [theme,mode='active']=process.argv.slice(2);
 if (theme && fs.existsSync(path.join(theme,'manifest.json'))) {
-  const {prepare,readPackage}=fromProject('./dashboard/theme-packages');
-  const pkg=prepare(readPackage(theme));
+  const {prepare,readPackage,buildPackage}=fromProject('./dashboard/theme-packages');
+  const pkg=prepare(buildPackage?await buildPackage(theme):readPackage(theme));
   fromProject('./dashboard/renderer').syncPackages([pkg]);
   theme=pkg.name;
 }
@@ -71,3 +72,6 @@ for (let frame=0;frame<count;frame++) {
 }
 enc.finish();
 fs.writeFileSync(path.join(dir,'strip.gif'),enc.bytes());
+
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

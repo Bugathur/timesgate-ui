@@ -8,6 +8,20 @@
   const view={mode:0,size:0,widget:0,source:1,sort:'default',paused:matchMedia('(prefers-reduced-motion: reduce)').matches};
   try { Object.assign(view,JSON.parse(localStorage.getItem(storage))); } catch {}
   const persist=()=>{ try { localStorage.setItem(storage,JSON.stringify(view)); } catch {} };
+  let events, packageRevision, fontLoad;
+  async function loadHybrid(packages,signal){
+    const hybrids=packages.filter(p=>p.digest);
+    if(!hybrids.length)return;
+    fontLoad ||= Promise.all(TGRenderer.fonts.map(async ({family,src,weight,range})=>{
+      const face=new FontFace(family,'url(data:font/woff2;base64,'+src+')',{weight,unicodeRange:range});
+      document.fonts.add(await face.load());
+    })).catch(e=>{fontLoad=null;throw e;});
+    await Promise.all([fontLoad,...hybrids.map(async p=>{
+      const result=await fetch('/api/themes/frames/'+p.digest,{signal});
+      if(!result.ok)throw Error('Ошибка загрузки кадров '+p.name);
+      p.atlas=new Uint8Array(await result.arrayBuffer());
+    })]);
+  }
   let widgets, colors, prefs, player, visible=false, pending=false, loadId=0;
   let state=TG.state || {}, controller, refresh, renderer, current, focusId, filtered=[], activeKey;
   const widget=()=>widgets[view.widget];
@@ -352,6 +366,7 @@
     };
   }
   async function open() {
+    events?.close();
     const epoch=++loadId;
     prefs=null;
     clearTimeout(noticeTimer);
@@ -370,6 +385,19 @@
       const [registry,settings]=await Promise.all([api('',undefined,signal),api('/settings',undefined,signal),renderer]);
       if (epoch!==loadId) return;
       ({widgets,colors}=registry);
+      if (registry.packages) {
+        await loadHybrid(registry.packages,signal);
+        if(epoch!==loadId)return;
+        TGRenderer.syncPackages(registry.packages);
+        selected.clear();
+        packageRevision=registry.revision;
+        events=new EventSource('/api/themes/events');
+        events.onmessage=event=>{
+          if(epoch!==loadId || packageRevision===event.data) return;
+          const reopen=dialog.open && current;
+          open().then(()=>{ if(reopen && prefs && Object.hasOwn(colors,reopen)) detail(reopen,focusId); });
+        };
+      }
       prefs=settings;
       if (!player) init();
       get('status').textContent='';

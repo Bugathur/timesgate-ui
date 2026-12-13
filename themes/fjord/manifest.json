@@ -1,0 +1,15 @@
+{
+  "id": "fjord",
+  "name": "Fjord",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "calendar",
+  "palette": [
+    "#031227",
+    "#74ffdf",
+    "#327be0",
+    "#ad8bf7",
+    "#e4fffc"
+  ],
+  "style": "fjord"
+}

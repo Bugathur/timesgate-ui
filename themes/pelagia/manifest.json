@@ -1,0 +1,15 @@
+{
+  "id": "pelagia",
+  "name": "Pelagia",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "paseo",
+  "palette": [
+    "#08082a",
+    "#81edff",
+    "#d478ff",
+    "#6952c3",
+    "#f2edff"
+  ],
+  "style": "pelagia"
+}

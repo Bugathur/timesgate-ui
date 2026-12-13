@@ -18,3 +18,4 @@ services:
       - ./runtime/data:/app/data
       - ./runtime/uploads:/app/uploads
       - ./runtime/plugins:/app/plugins
+      - ./runtime/themes:/app/runtime/themes

@@ -1,0 +1,17 @@
+{
+  "id": "living-type",
+  "name": "Living Type",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "calendar",
+  "full": ["uptime", "paseo", "calendar", "host-resources", "github-activity"],
+  "palette": [
+    "#100b16",
+    "#ffbd68",
+    "#f06b9a",
+    "#73e6c6",
+    "#fff3d4"
+  ],
+  "layout": "default",
+  "face": "Sans"
+}

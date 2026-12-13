@@ -1,0 +1,15 @@
+{
+  "id": "parliament",
+  "name": "Parliament",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "palette": [
+    "#10111b",
+    "#c197ff",
+    "#54ddff",
+    "#ffa774",
+    "#fff6df"
+  ],
+  "widget": "paseo",
+  "layout": "columns"
+}

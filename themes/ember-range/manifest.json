@@ -1,0 +1,15 @@
+{
+  "id": "ember-range",
+  "name": "Ember Range",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "palette": [
+    "#210e19",
+    "#ff743f",
+    "#ffd155",
+    "#aa3654",
+    "#fff0cd"
+  ],
+  "widget": "host-resources",
+  "layout": "default"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "dewdrop",
+  "name": "Dewdrop",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "uptime",
+  "full": ["uptime", "paseo", "calendar", "host-resources", "github-activity"],
+  "palette": ["#061b1b", "#65f2cf", "#6aa8ff", "#d6a8ff", "#effff8"]
+}

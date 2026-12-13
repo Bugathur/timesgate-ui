@@ -1,0 +1,18 @@
+{
+  "id": "sweet-factory",
+  "name": "Sweet Factory",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "widget": "paseo",
+  "full": ["uptime", "paseo", "calendar", "host-resources", "github-activity"],
+  "palette": [
+    "#24121b",
+    "#ffbd72",
+    "#ed6684",
+    "#7a3e68",
+    "#fff1c7"
+  ],
+  "full": ["uptime", "paseo", "calendar", "host-resources", "github-activity"],
+  "layout": "columns",
+  "face": "Sans"
+}

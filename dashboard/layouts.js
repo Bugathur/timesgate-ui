@@ -1,3 +1,4 @@
+const {calendarDuration} = require('./duration');
 // The same colour roles as art.js. Each layout owns the geometry of its panels.
 const colors = {
   Orbital: '080d21 f8faff b2bcde 283259 55dcff 54efae ff5569 ffd358 c694ff',
@@ -55,7 +56,7 @@ function draw(g, id, data, theme, phase = 0, background = false) {
     g.textAlign = align;
     g.textBaseline = 'middle';
     g.fillStyle = c;
-    if (g.measureText(s).width > width * 1.65) {
+    if (g.measureText(s).width > width * 1.65 && !(id === 'calendar' && s === calendarDuration(data.minutes))) {
       while (s.length > 1 && g.measureText(s + '…').width > width) s = s.slice(0, -1);
       s += '…';
     }
@@ -460,11 +461,7 @@ function draw(g, id, data, theme, phase = 0, background = false) {
   const clock = !!data.clock,
     accent = clock ? blue : data.live ? pink : data.urgent ? red : data.warning ? gold : blue;
   const top = clock ? data.date.toUpperCase() : data.live ? 'ОСТАЛОСЬ' : 'ДО ВСТРЕЧИ';
-  const main = clock
-    ? data.clock
-    : data.minutes < 60
-      ? data.minutes + ' мин'
-      : Math.floor(data.minutes / 60) + 'ч ' + (data.minutes % 60) + 'м';
+  const main = clock ? data.clock : calendarDuration(data.minutes);
   const progress = clock ? Number(data.clock.split(':')[1]) / 60 : data.progress / 100;
   const info = clock ? data.subtitle : data.range;
   if (orbit || sonar) {

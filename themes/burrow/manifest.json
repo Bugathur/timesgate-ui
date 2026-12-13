@@ -1,0 +1,9 @@
+{
+  "id": "burrow",
+  "name": "Burrow",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "style": "burrow",
+  "widget": "paseo",
+  "palette": ["#301927", "#ff9941", "#ffda75", "#f35449", "#fff4cf"]
+}
