@@ -114,7 +114,7 @@ test('gallery reads are local, contain display data only, and never request an u
     assert.throws(()=>call('PATCH','/settings',{action:'exclude',theme:'Outrun',revision:0}),{status:409});
     call('POST','/apply',{action:'pin',screen:1,theme:'Bento Shift',revision:1});
     assert.equal(panels[1].render('u1',[{screen:1}]).parts[0].jobs[0].theme,'Bento Shift');
-    assert.equal(panels[1].render('u2',[{screen:1}]).parts[0].jobs[0].theme,'Neon Pulse');
+    assert.equal(panels[1].render('u2',[{screen:1}]).parts[0].jobs[0].theme,'Midnight');
     const stored=JSON.parse(fs.readFileSync(path.join(dir,'dashboard.json')));
     assert.deepEqual(stored.themePreferences.favorites,['Outrun']);
     assert.equal(stored.themePreferences.units.u1[1].pinned,'Bento Shift');
@@ -215,4 +215,43 @@ test('preview scheduler only paints visible canvases, reuses static frames and p
   assert.equal(painted.length,3);
   player.run(false);
   assert.equal(frame,null);
+});
+
+test('retired scenes disappear from the catalogue, saved overrides and decks without rerolling neighbours',t=>{
+  const removed=['Minimal','Neon Pulse','Metro Map','Daily Press','Departures','Koi Patrol',
+    'Southpaw','Snap Choir','Last Grain','Silk Drop','String Theory'];
+  for (const n of removed) assert.ok(!names.includes(n),n);
+  const old=advance(initial,themes,Date.now(),units);
+  old.theme='Neon Pulse';
+  old.screenThemes=['Lava Lab','Last Grain','Newton','Regalia','Terminal'];
+  old.round.deck.push(...removed);
+  old.themePreferences={revision:8,favorites:['Bento Shift','Southpaw'],excluded:['Minimal','Outrun'],
+    byWidget:{paseo:['Koi Patrol','Terminal']},units:{u1:[{pinned:'Sonar'},{manual:'Last Grain'},{excluded:['Silk Drop']},{pinned:'Snap Choir'},{}]}};
+  old.unitRounds={u1:{row:old.screenThemes,fixed:[null,null,null,null,null],queues:widgets.map(()=>removed)}};
+  const file=path.join(dir,'dashboard.json');
+  fs.writeFileSync(file,JSON.stringify(old));
+  delete require.cache[require.resolve('../dashboard')];
+  const dashboard=require('../dashboard');
+  const panel=dashboard({id:'calendar',settings:{theme:'Daily Press',animate:false},units:()=>units,update(){},log(){}});
+  t.after(()=>panel.stop());
+  const saved=JSON.parse(fs.readFileSync(file));
+  assert.equal(saved.theme,'Midnight');
+  assert.equal(saved.nextThemeAt,old.nextThemeAt);
+  assert.deepEqual(saved.screenThemes.with(1,null),old.screenThemes.with(1,null));
+  assert.deepEqual(saved.themePreferences.favorites,['Bento Shift']);
+  assert.deepEqual(saved.themePreferences.byWidget.paseo,['Terminal']);
+  assert.equal(saved.unitRounds.u1.row[0],'Sonar');
+  assert.equal(new Set(saved.screenThemes).size,5);
+  for (const n of removed) assert.ok(!JSON.stringify(saved).includes(n),n);
+  assert.equal(panel.routes['GET /config']({local:true}).theme,'');
+  assert.equal(panel.render('u1',[{screen:0}]).parts[0].jobs[0].theme,'Sonar');
+  assert.equal(require('../dashboard/rotation').restore(saved,themes,units),saved);
+});
+
+test('removing the sole allowed theme leaves a valid replacement for every screen',()=>{
+  const state={...initial,theme:'Minimal',screenThemes:Array(5).fill('Minimal'),
+    themePreferences:{excluded:names,byWidget:{uptime:['Midnight']},units:{u1:[{}, {excluded:['Midnight']},{},{},{}]}}};
+  const restored=require('../dashboard/rotation').restore(state,themes,units);
+  assert.deepEqual(restored.screenThemes,Array(5).fill('Midnight'));
+  assert.doesNotThrow(()=>change(restored,'favorite',{theme:'Midnight'}));
 });

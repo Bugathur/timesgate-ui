@@ -7,40 +7,32 @@ const W = '#fff9e6',
   mint = '#55efad',
   blue = '#60dafa',
   grey = '#98a3b6';
-const schemes = {
-  'Koi Patrol': '13213b ff7655 ffc650 35598a caedff',
-  'Bento Shift': '261932 ff9b43 ffeab2 b779f5 503250',
-  Breach: '092946 29cbc9 88e6ff 116292 ffbe68',
-  Bellows: '200f1c ffb132 e85533 813539 fff0cd',
-  Southpaw: '161535 ff715d 67d6ff 544298 ffe6b1',
-  Foghorn: '0c2132 ffd357 fffff3 296780 e45140',
-  'Lift Off': '191334 ff875a 89e4ff 4b3985 ffeaaa',
-  Regalia: '091e23 10c6a5 d6f95b 12605f fff2cc',
-  Slipware: 'f2dcb2 c45836 193f52 f7ba53 873b24',
-  Bascules: '0a2439 ffbf49 59e2ce 27516e fa7458',
-  'Snap Choir': '251638 98da34 f9d84e 993d74 623660',
-  'Spin Cycle': '101444 42cbff ff9bdb 5246bc e0fbff',
-  'Last Grain': '281528 ffbe52 f78743 7d3e51 fff0cd',
-  Newton: '10152a 83eaff b897ff 343f64 ffe779',
-  'Maki Express': '290f21 ff8567 8ed695 85364b ffe5aa',
-  'Silk Drop': '151d44 ff8972 ffe9bb 38508c 72dcfa',
-  'String Theory': '1e122b f4a555 93d1ff 583378 ffd8a3',
-  'Alpine Post': 'ffdb92 d83b2c 133450 5487a1 fff8ec',
-  Votive: '201121 ff9e44 ffe599 863044 dc5c50',
-  'Paper Twins': '1b1740 ffa594 89efea 7758b2 ffe8b8',
+const scenes = {
+  'Bento Shift': { colors: '261932 ff9b43 ffeab2 b779f5 503250', widget: 'paseo', bounds: [0, 0, 44, 128], face: 'Sans', cropTop: true },
+  Breach: { colors: '092946 29cbc9 88e6ff 116292 ffbe68', widget: 'calendar', bounds: [0, 0, 128, 71], face: 'Serif' },
+  Bellows: { colors: '200f1c ffb132 e85533 813539 fff0cd', widget: 'host-resources', bounds: [40, 18, 60, 110], face: 'Sans Mono' },
+  Foghorn: { colors: '0c2132 ffd357 fffff3 296780 e45140', widget: 'uptime', bounds: [0, 0, 45, 128], face: 'Sans' },
+  'Lift Off': { colors: '191334 ff875a 89e4ff 4b3985 ffeaaa', widget: 'paseo', bounds: [0, 14, 128, 54], face: 'Sans Mono', reverse: true },
+  Regalia: { colors: '091e23 10c6a5 d6f95b 12605f fff2cc', widget: 'calendar', bounds: [0, 12, 128, 83], face: 'Serif' },
+  Slipware: { colors: 'f2dcb2 c45836 193f52 f7ba53 873b24', widget: 'host-resources', bounds: [0, 4, 65, 123], face: 'Serif', light: true },
+  Bascules: { colors: '0a2439 ffbf49 59e2ce 27516e fa7458', widget: 'github-activity', bounds: [0, 15, 128, 57], face: 'Sans Mono', reverse: true },
+  'Spin Cycle': { colors: '101444 42cbff ff9bdb 5246bc e0fbff', widget: 'paseo', bounds: [1, 1, 42, 41], face: 'Sans', repeat: true },
+  Newton: { colors: '10152a 83eaff b897ff 343f64 ffe779', widget: 'host-resources', bounds: [0, 16, 128, 73], face: 'Sans', reverse: true },
+  'Maki Express': { colors: '290f21 ff8567 8ed695 85364b ffe5aa', widget: 'github-activity', bounds: [0, 39, 128, 50], face: 'Sans' },
+  'Alpine Post': { colors: 'ffdb92 d83b2c 133450 5487a1 fff8ec', widget: 'calendar', bounds: [0, 51, 128, 77], face: 'Sans', reverse: true, light: true },
+  Votive: { colors: '201121 ff9e44 ffe599 863044 dc5c50', widget: 'host-resources', bounds: [0, 14, 128, 81], face: 'Serif', reverse: true },
+  'Paper Twins': { colors: '1b1740 ffa594 89efea 7758b2 ffe8b8', widget: 'github-activity', bounds: [64, 17, 64, 50], face: 'Serif', repeat: true },
 };
 const palettes = Object.fromEntries(
-  Object.entries(schemes).map(([name, s]) => [name, s.split(' ').map((c) => '#' + c)]),
+  Object.entries(scenes).map(([name, {colors}]) => [name, colors.split(' ').map((c) => '#' + c)]),
 );
-const keys = Object.keys(palettes);
 const widgets = ['uptime', 'paseo', 'calendar', 'host-resources', 'github-activity'];
 module.exports = { palettes, draw };
 function draw(g, id, data, theme, t) {
   t %= 1;
-  const index = keys.indexOf(theme),
+  const {widget: primary, light} = scenes[theme],
     widget = widgets.indexOf(id);
-  const [B, C, D, E, F] = palettes[theme],
-    light = theme === 'Slipware' || theme === 'Alpine Post';
+  const [B, C, D, E, F] = palettes[theme];
   const ink = light ? D : W,
     accent = light ? D : C;
   const siteColors = light
@@ -76,36 +68,30 @@ function draw(g, id, data, theme, t) {
     pr[0] = 10 + round(pressure * 12);
     pr[1] = 10;
   }
-  const a = T * t + (widget === index % 5 ? 0 : pressure * 0.7);
+  const a = T * t + (id === primary ? 0 : pressure * 0.7);
   let artOnly = false;
-  const paint = [
-    koipatrol,
-    bentoshift,
-    breach,
-    bellows,
-    southpaw,
-    foghorn,
-    liftoff,
-    regalia,
-    slipware,
-    bascules,
-    snapchoir,
-    spincycle,
-    lastgrain,
-    newton,
-    makiexpress,
-    silkdrop,
-    stringtheory,
-    alpinepost,
-    votive,
-    papertwins,
-  ][index];
+  const paint = {
+    'Bento Shift': bentoshift,
+    Breach: breach,
+    Bellows: bellows,
+    Foghorn: foghorn,
+    'Lift Off': liftoff,
+    Regalia: regalia,
+    Slipware: slipware,
+    Bascules: bascules,
+    'Spin Cycle': spincycle,
+    Newton: newton,
+    'Maki Express': makiexpress,
+    'Alpine Post': alpinepost,
+    Votive: votive,
+    'Paper Twins': papertwins,
+  }[theme];
   g.save();
   g.lineJoin = g.lineCap = 'round';
   rect(0, 0, 128, 128, B);
   // Keep each scene's native composition where its full data fits.
   const native =
-    widget === index % 5 &&
+    id === primary &&
     (widget === 0
       ? sites.length === 5
       : widget === 1
@@ -212,26 +198,6 @@ function draw(g, id, data, theme, t) {
     if (artOnly) return;
     tx(data.week ? 'НЕДЕЛЯ' : 'СЕГОДНЯ', 64, y, 12);
     dot(110, y, 4, data.stale ? gold : mint);
-  }
-  function koipatrol() {
-    const y = (x) => 23 + (5 + min(4, status.filter((s) => s === red).length * 2)) * sin(2 * a - x / 18);
-    times(4, (i) => rect(((i * 37 + 150 * t) % 150) - 12, 5 + i * 11, 18, 2, E));
-    for (let x = 112; x >= 14; x--) {
-      const h = x < 35 ? 13 : 14 - (x - 35) * 0.12 + (x > 93 ? (x - 93) * 0.4 : 0);
-      rect(x, y(x) - h, 2, h * 2, x < 40 ? C : x > 94 ? D : [C, C, W, E][Math.floor((x - 40) / 9) % 4]);
-    }
-    oval(15, y(15), 5, 13, W);
-    oval(14, y(15), 3, 10, B);
-    dot(29, y(29) - 3, 7, W);
-    dot(28, y(29) - 3, 4, K);
-    poly(C, 46, y(46), 61, y(46) + 14, 65, y(46) + 5);
-    if (artOnly) return;
-    times(5, (i) => {
-      let y = 53 + i * 16.5;
-      tx(names[i], 17, y, 12, W, 31);
-      history[i].forEach((c, j) => rect(36 + j * 5.5, y - 4, 4, 9, c));
-      dot(120, y, 6, status[i]);
-    });
   }
   // A question takes the pose even during a build. Independent counters keep
   // simultaneous errors and unread results visible.
@@ -447,32 +413,6 @@ function draw(g, id, data, theme, t) {
       rect(41, y - 8, 3, 16, F);
     });
   }
-  function southpaw() {
-    period(10);
-    times(3, (i) => rect(0, 28 + i * 15, 128, 3, E));
-    for (let i = 0; i < 2; i++) {
-      const s = i ? -1 : 1,
-        c = i ? D : C,
-        p = (1 + cos(2 * a)) / 2;
-      at(
-        64 + 8 * max(-1, min(1, (pr[0] - pr[1]) / 11)) * p - s * (22 + 28 * (1 - p)),
-        42 + 4 * sin(2 * a + i),
-        s * (1 - p) * -0.35,
-        () => {
-          g.scale(s, 1);
-          rect(-47, -11, 33, 23, F);
-          rect(-27, -15, 14, 30, c);
-          rect(-20, -14, 5, 28, W);
-          oval(1, -2, 21, 19, c);
-          oval(-6, 10, 14, 10, c);
-          path(B, 2, -11, 4, 0, 3, 5, 8);
-          path(W, 4, 1, -14, 8, -12, 13, -8);
-        },
-      );
-      gh(i, 32 + 64 * i, 98, 30);
-    }
-  }
-
   function foghorn() {
     const y = 34 + 62 * sin(a),
       r = status.includes(red) ? 27 : 13;
@@ -627,35 +567,6 @@ function draw(g, id, data, theme, t) {
     times(128, (x) => rect(x, 64 + 2 * sin(2 * a + x / 6), 1, 6, E));
     times(2, (i) => gh(i, 32 + 64 * i, 98, 28));
   }
-  function snapchoir() {
-    rows((i, y) => {
-      const x = i % 2 && !artOnly ? 127 : 1,
-        s = i % 2 && !artOnly ? -1 : 1,
-        c = i % 2 ? D : C;
-      at(x, y, 0, () => {
-        g.scale(s, 1);
-        const p =
-          (0.5 + 0.5 * sin(a * (status[i] === red ? 3 : 2) + i)) * (status[i] === red ? 0.35 : 0.26);
-        at(0, 3, -p, () => {
-          rect(0, -6, 40, 7, c);
-          dot(39, -3, 4, c);
-          dot(11, -7, 6, c);
-          dot(12, -7, 4, W);
-          dot(13, -7, 2, K);
-          dot(38, -4, 1, K);
-          times(4, (j) => poly(W, 17 + 6 * j, 0, 22 + 6 * j, 0, 19 + 6 * j, 4));
-        });
-        rect(0, 5, 41, 5, c);
-        rect(9, 4, 30, 2, red);
-      });
-      const l = i % 2 ? 4 : 48;
-      tx(names[i], l + 21, y - 4, 13, W, 39);
-      oval(l + 66, y - 4, 8, 6, status[i]);
-      history[i].forEach((c, j) =>
-        poly(c, l + j * 5.5, y + 4, l + 5 + j * 5.5, y + 4, l + 2 + j * 5.5, y + 11),
-      );
-    });
-  }
   function spincycle() {
     times(3, (i) => {
       const y = 21 + 43 * i,
@@ -700,22 +611,6 @@ function draw(g, id, data, theme, t) {
       const alert = mode !== 'work';
       dot(x, y, alert ? 10 : 4, alert ? B : E);
       if (alert) tx(mode === 'ask' ? '?' : '!', x, y, 18, color);
-    });
-  }
-  function lastgrain() {
-    const p = pressure;
-    at(24, 44, 0.3 * sin(a), () => {
-      g.translate(-24, -44);
-      g.translate(4, 0);
-      g.translate(24, 44);
-      g.scale(0.83, 0.94);
-      g.translate(-24, -44);
-      poly(E, 4, 10, 45, 10, 28, 44, 45, 79, 4, 79, 21, 44);
-      poly(C, 12, 22, 37, 22, 25, 44);
-      times(30, (j) => rect(23 + (j / 3) * sin(2 * a - j * 0.28), 43 + j, 4, 1, j % 6 < 3 ? F : C));
-      poly(D, 6, 77, 24 + 11 * sin(2 * a), 76 - 29 * p, 43, 77);
-      path(C, 4, 3, 8, 46, 8);
-      path(C, 4, 3, 80, 46, 80);
     });
   }
   function newton() {
@@ -764,68 +659,6 @@ function draw(g, id, data, theme, t) {
         oval(x, y - 17, 6, 4, D);
         rect(x - 10, y - 9, 3, 7, E);
       }
-    });
-  }
-  function silkdrop() {
-    lanes((i, x) => {
-      const y = 30 + 6 * sin(a * 2 + i) + (status[i] === red ? 6 : 0),
-        c = status[i];
-      tx(names[i], x, 8, 11, D, 24, 'Sans Mono');
-      path(E, 2, x, y, x, 64);
-      at(x, y, 0.23 * sin(2 * a + i + 1), () => {
-        path(D, 1, -11, 0, 0, 15, 11, 0);
-        oval(0, 0, 12, 10, c);
-        rect(-12, 1, 24, 10, B);
-        path(D, 1, -11, 0, 0, 15, 11, 0);
-        oval(0, 0, 5, 10, D);
-        rect(-5, 1, 10, 9, B);
-        dot(0, 15, 4, c);
-      });
-      history[i].forEach((v, j) => rect(x - 8, 65 + j * 4, 16, 3, v));
-      rect(x - 10, 121, 20, 5, c);
-    });
-  }
-  function stringtheory() {
-    times(3, (i) => {
-      const x = 21 + 43 * i,
-        z = 2 * a + i;
-      const { mode, running, color } = activity(i);
-      const rest = mode === 'rest',
-        ask = mode === 'ask',
-        error = mode === 'error';
-      const y = rest ? 48 + 2 * sin(z) : 40 + 4 * sin(z);
-      rect(x - 20, 0, 40, 65, E);
-      rect(x - 19, 0, 38, 64, B);
-      tx(hosts[i], x, 75, 12, F, 38, 'Sans Mono');
-      columnCounts(i, x, 95, 22);
-      if (mode === 'offline') {
-        for (const s of [-1, 1]) path(grey, 1, x + s * 12, 0, x + s * 12 + 4 * sin(z), 30);
-        return;
-      }
-      for (const s of [-1, 1]) {
-        const wave = sin(a * (3 + min(3, running)) + i + s);
-        const h = rest
-          ? y + 8
-          : error
-            ? y - 11 + 5 * wave
-            : ask && s === 1
-              ? y - 21 + 9 * wave
-              : y + 3 + 10 * wave;
-        path(F, 1, x + s * 16, 0, x + s * 16, h);
-        path(C, 5, x, y + 3, x + s * 11, y + 9, x + s * 16, h);
-        dot(x + s * 16, h, 4, color);
-      }
-      path(F, 1, x, 0, x, y);
-      rect(x - 8, y, 16, 13, color);
-      dot(x, y + 5, 3, K);
-      at(x, y - 8, rest ? 0.28 + 0.12 * sin(z) : 0.18 * sin(z), () => {
-        rect(-12, -11, 24, 20, color);
-        rect(-10, -8, 20, 11, K);
-        if (ask || error) tx(ask ? '?' : '!', 0, -2, 13, color);
-        else for (const s of [-1, 1]) rect(s * 5 - 2, rest ? -2 : -5, 4, rest ? 2 : 6, W);
-        rect(-5, 5, 10, 2, K);
-      });
-      if (rest) tx('Z', x + 6, 15 + 4 * sin(z), 14, D);
     });
   }
   function alpinepost() {
@@ -905,46 +738,23 @@ function draw(g, id, data, theme, t) {
   // Artwork bounds exclude the native captions. Portrait scenes use the side
   // of the panel, landscape scenes share a strip above or below the readout.
   function panel() {
-    const [x, y, w, h] = [
-      [0, 0, 128, 45],
-      [0, 0, 44, 128],
-      [0, 0, 128, 71],
-      [40, 18, 60, 110],
-      [0, 17, 128, 51],
-      [0, 0, 45, 128],
-      [0, 14, 128, 54],
-      [0, 12, 128, 83],
-      [0, 4, 65, 123],
-      [0, 15, 128, 57],
-      [0, 0, 45, 128],
-      [1, 1, 42, 41],
-      [0, 3, 56, 81],
-      [0, 16, 128, 73],
-      [0, 39, 128, 50],
-      [0, 14, 128, 50],
-      [0, 0, 128, 66],
-      [0, 51, 128, 77],
-      [0, 14, 128, 81],
-      [64, 17, 64, 50],
-    ][index];
-    const portrait = w <= h || index === 19 || index === 11,
-      reverse = [4, 6, 9, 13, 16, 17, 18].includes(index);
-    const face = [2, 7, 8, 12, 18, 19].includes(index) ? 'Serif' : index % 3 ? 'Sans' : 'Sans Mono';
+    const {bounds:[x,y,w,h], face, reverse, repeat, cropTop} = scenes[theme];
+    const portrait = w <= h || repeat;
     function picture(left, top, width, height) {
       g.save();
       g.beginPath();
       g.rect(left, top, width, height);
       g.clip();
-      const copies = index === 11 || index === 19 ? max(1, round(height / width)) : 1;
+      const copies = repeat ? max(1, round(height / width)) : 1;
       for (let i = 0; i < copies; i++) {
         g.save();
         g.translate(left, top + (height * i) / copies);
         const kx = width / w,
           ky = height / h / copies;
-        if (portrait && ky < kx * 0.78 && [1, 10, 11, 19].includes(index)) {
+        if (portrait && ky < kx * 0.78 && (cropTop || repeat)) {
           const dh = (h * ky) / kx;
           g.scale(kx, kx);
-          g.translate(-x, -y - (index === 1 || index === 10 ? 0 : (h - dh) / 2));
+          g.translate(-x, -y - (cropTop ? 0 : (h - dh) / 2));
         } else {
           g.scale(kx, ky);
           g.translate(-x, -y);

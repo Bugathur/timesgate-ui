@@ -42,7 +42,7 @@ function artwork(id) {
     const frames = [first];
     const speed = loop ? data.seconds*1000 : scene.delay;
     if (loop) for (const slide of data.slides.slice(1)) frames.push(tile(id,slide,theme,0));
-    if (animate && theme !== 'Minimal') {
+    if (animate && scene.phased) {
       for (let k=1; k<8; k++) frames.push(tile(id,data,theme,k));
     }
     const enc = GIFEncoder();

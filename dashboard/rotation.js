@@ -85,6 +85,49 @@ function reconcile(state, units, tick=false, previous=state) {
   return {...state,unitRounds:rounds};
 }
 
+// Reconcile persisted names against the actual catalogue. Preserve the current
+// row and timer wherever possible, including on installations with rotations off.
+function restore(state, themes, units) {
+  const valid=name=>Object.hasOwn(themes,name);
+  const next=structuredClone(state);
+  if (!valid(next.theme)) next.theme='Midnight';
+  const p=next.themePreferences;
+  if (p) {
+    for (const field of ['favorites','excluded']) if (p[field]) p[field]=p[field].filter(valid);
+    for (const id of Object.keys(p.byWidget || {})) p.byWidget[id]=p.byWidget[id].filter(valid);
+    for (const screens of Object.values(p.units || {})) for (const screen of screens) {
+      if (screen.excluded) screen.excluded=screen.excluded.filter(valid);
+      for (const field of ['manual','pinned']) if (!valid(screen[field])) delete screen[field];
+    }
+    // When the last permitted theme disappears, unlock just one replacement.
+    if (Object.keys(themes).every(n=>p.excluded?.includes(n)))
+      p.excluded=p.excluded.filter(n=>n!==next.theme);
+    for (const unit of units) {
+      const rules=preferences(next,unit.id);
+      unit.assignments.forEach((id,i)=>{
+        const screen=rules.screens[i];
+        if (screen.pinned || allowed(rules,id,screen).length) return;
+        const fallback=Object.keys(themes).find(n=>!rules.excluded.includes(n) && !rules.byWidget[id]?.includes(n))
+          || Object.keys(themes).find(n=>!rules.excluded.includes(n));
+        if (screen.excluded) screen.excluded=screen.excluded.filter(n=>n!==fallback);
+        if (p.byWidget?.[id]) p.byWidget[id]=p.byWidget[id].filter(n=>n!==fallback);
+      });
+    }
+    if (JSON.stringify(p)!==JSON.stringify(state.themePreferences)) p.revision=(p.revision || 0)+1;
+  }
+  if (next.round?.deck.some(n=>!valid(n))) next.round=null;
+  if (next.screenThemes?.some(n=>!valid(n))) {
+    const pool=Object.keys(themes).filter(n=>!p?.excluded?.includes(n));
+    const held=next.screenThemes.map(n=>pool.includes(n)?n:null);
+    const pools=held.map(()=>pool);
+    next.screenThemes=choose(pools,next.screenThemes,pools,held);
+  }
+  const dirtyRounds=Object.values(next.unitRounds || {}).some(r=>
+    r.row.some(n=>!valid(n)) || r.queues.some(q=>q.some(n=>!valid(n))));
+  if (dirtyRounds || JSON.stringify(next)!==JSON.stringify(state)) return reconcile(next,units);
+  return state;
+}
+
 function expireManual(shared) {
   if (Object.values(shared.themePreferences?.units || {}).some(screens=>screens.some(s=>s.manual))) {
     shared=structuredClone(shared);
@@ -157,4 +200,4 @@ function schedule(shared, themes, save, notify, log, units=()=>[]) {
   tick();
   return () => clearTimeout(timer);
 }
-module.exports = { schedule, today, zone, advance, reconcile, choose };
+module.exports = { schedule, today, zone, advance, restore, reconcile, choose };

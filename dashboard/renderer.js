@@ -4,11 +4,9 @@ const motion = require('./motion');
 const layouts = require('./layouts');
 
 const themes = {
-  'Neon Pulse':['#040810','#f3f6ff','#a3b2ca','#222e43','#53caff','#46efaf','#ff627a','#ffc452','#b199ff'],
   Midnight:['#091630','#d7ecff','#96afcf','#233e61','#69adff','#61d8af','#ff8889','#fbbe74','#b4a1ed'],
   'Retro Arcade':['#170b26','#fffbd6','#ffb9e8','#442052','#26e4ff','#72ff81','#ff4572','#ffdc4a','#fc7edd'],
   Terminal:['#021005','#a5ffae','#62bd80','#103f26','#46dcff','#26ff63','#ff6060','#f4e151','#91ffa3'],
-  Minimal:['#000000','#ffffff','#bfbfbf','#2b2b2b','#73bdff','#56dc90','#ff625e','#ffd54d','#ccc9ff'],
   ...palettes, ...layouts.palettes, ...kinetic.palettes
 };
 
@@ -20,19 +18,18 @@ function drawTile(canvas, id, data, theme, phase, background = false) {
     return canvas;
   }
   const [bg,ink,muted,line,blue,green,red,gold,violet] = themes[theme];
-  const retro = theme === 'Retro Arcade', term = theme === 'Terminal', minimal = theme === 'Minimal';
+  const retro = theme === 'Retro Arcade', term = theme === 'Terminal';
   const font = styles[theme]?.[0];
   const face = term || retro || font==='mono' ? 'DejaVu Sans Mono' : font==='serif' ? 'DejaVu Serif' : 'DejaVu Sans';
   const cyber = theme==='Cyberpunk', gothic = theme==='Warhammer Gothic', pocket = theme==='Game Pocket';
-  const dim = phase > 3 && !minimal;
-  const neon = theme === 'Neon Pulse';
+  const dim = phase > 3;
   const sweep = [0,1,2,3,4,3,2,1][phase];
   function box(x,y,w,h,c) {
     g.fillStyle = c;
     g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));
   }
   function text(s,x,y,size,color=ink,align='left',max=118) {
-    g.font = (minimal ? '' : 'bold ') + size + 'px "' + face + '"';
+    g.font = 'bold ' + size + 'px "' + face + '"';
     g.fillStyle = color;
     g.textAlign = align;
     const chars = Array.from(String(s).replace(/\s+/g,' ').slice(0,100));
@@ -79,7 +76,7 @@ function drawTile(canvas, id, data, theme, phase, background = false) {
     data.rows.forEach(({name,state,history},i) => {
       const y = 2+25*i;
       text(name,6,y+13,13);
-      for(let j=0;j<14;j++) box(6+6*j,y+17,term?5:4,minimal?2:3,palette[history[j+history.length-14]] || line);
+      for(let j=0;j<14;j++) box(6+6*j,y+17,term?5:4,3,palette[history[j+history.length-14]] || line);
       if (retro) box(5+10*phase,y+21,6,1,palette[state]);
       mark(110,y+11,palette[state],{ up:'✓', warn:'!', down:'×', unknown:'–' }[state],state==='warn' || state==='down');
     });
@@ -112,7 +109,7 @@ function drawTile(canvas, id, data, theme, phase, background = false) {
             box(x+(phase%2?2:5),y+31,2,3,bg);
             continue;
           }
-          if (!j && !minimal) box(x,y+22+((phase+k)%6)*2,9,2,ink);
+          if (!j) box(x,y+22+((phase+k)%6)*2,9,2,ink);
           if (j===1 || j===3) text(j===1?'?':'!',x+4.5,y+31,10,dim?ink:bg,'center');
         }
       });
@@ -130,9 +127,8 @@ function drawTile(canvas, id, data, theme, phase, background = false) {
       const level=Math.min(16,Math.max(0,Math.round(v*.16)));
       for(let j=0;j<16;j++) {
         const fill = j>=level ? line : j===level-1 && high && dim ? ink : color;
-        box(x-8,101-j*4,16,minimal||theme==='Midnight'?4:3,fill);
+        box(x-8,101-j*4,16,theme==='Midnight'?4:3,fill);
       }
-      if (level && neon) box(x-8+3*sweep,101-(level-1)*4,4,2,ink);
       if (level && retro) {
         for(let j=0;j<level;j++) box(x-1,101-j*4,2,3,bg);
         box(x-7,101-(level-1)*4,7,1,dim?color:ink);
@@ -180,13 +176,9 @@ function drawTile(canvas, id, data, theme, phase, background = false) {
         box(7,y+68,114,3,line);
         box(7,y+68,Math.round(v/scale*114),3,accent);
         if (retro || pocket || cyber || gothic) for(let j=6;j<114;j+=7) box(7+j,y+68,1,3,bg);
-        if (neon && v) {
-          const width = Math.round(v/scale*114);
-          box(7+(width-1)*sweep/4,y+68,Math.min(3,width),3,ink);
-        }
         const marker = 7+Math.round(prev/scale*114);
         box(marker,y+66,2,7,ink);
-        if ((retro || neon) && !v) box(marker-1,y+62+sweep/2,4,2,accent);
+        if (retro && !v) box(marker-1,y+62+sweep/2,4,2,accent);
         else if (retro) box(marker-1,y+65,4,1,ink);
       });
       if (data.stale) mark(92,11,gold,'!',true);
@@ -208,7 +200,7 @@ function motionFrame(canvas, id, data, theme, t) {
 
 function timing(id, theme) {
   const moving = motion.supports(theme);
-  const phased = !moving && theme !== 'Minimal' && !Object.hasOwn(layouts.palettes, theme)
+  const phased = !moving && !Object.hasOwn(layouts.palettes, theme)
     && (id === 'paseo' || id === 'calendar');
   const delay = theme === 'Midnight' ? 360 : 180;
   const period = moving ? (Object.hasOwn(kinetic.palettes,theme) ? 5000 : 12000) : phased ? delay * 8 : 0;

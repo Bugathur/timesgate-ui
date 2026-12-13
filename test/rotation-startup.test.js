@@ -21,7 +21,7 @@ test('rotation before engine.init cannot strand the render queue', async t=>{
   require('../device-transport').send=async (_,__,p)=>{sent.push(p);return {ReturnCode:0}};
   const widget=require('../dashboard')({id:'calendar',settings:{},update:()=>engine.feedChanged('calendar'),isLive:()=>true,log(){}});
   t.after(()=>{widget.stop();u.shutdown();fs.rmSync(dir,{recursive:true,force:true})});
-  assert.equal(widget.state().rotation.screenThemes[2],'Breach');
+  assert.equal(widget.state().rotation.screenThemes[2],Object.keys(themes)[27]);
   assert.equal(u.rt.running,null);
   let broken=false;
   engine.init({live(){},hasFeed:()=>true,render(){

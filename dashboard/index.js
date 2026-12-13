@@ -16,7 +16,7 @@ const defaults = {
   'github-activity':{ zone:'Europe/Moscow', rotation:20, scope:'all', owners:'', repos:'', by:'me', authors:'', merge:'author', full:false }
 };
 const rotation = require('./rotation');
-const shared = { dailyTheme:false, randomScreens:false, themeMinutes:10, themeEdge:true, theme:'Neon Pulse', ...read('dashboard', {}) };
+const shared = { dailyTheme:false, randomScreens:false, themeMinutes:10, themeEdge:true, theme:'Midnight', ...read('dashboard', {}) };
 const collectors = collector(shared);
 const active = new Map();
 let cancelRotation;
@@ -88,7 +88,18 @@ function collectorSource(id, settings) {
 }
 module.exports = function dashboard(tg) {
   const id = tg.id, isCollector = ['paseo','host-resources'].includes(id);
+  if (!active.size) {
+    const restored=rotation.restore(shared,themes,tg.units?.() || []);
+    if (restored!==shared) {
+      write('dashboard',restored);
+      Object.assign(shared,restored);
+    }
+  }
   const settings = { theme:'', animate:true, ...defaults[id], ...tg.settings };
+  if (settings.theme && !Object.hasOwn(themes,settings.theme)) {
+    settings.theme='';
+    write(id,{...tg.settings,theme:''});
+  }
   // Earlier versions wrote animate:false unconditionally for these widgets.
   const legacyForcedOff = ['uptime','host-resources','github-activity'].includes(id);
   if (legacyForcedOff) settings.animate=settings.motionEnabled ?? true;
@@ -225,7 +236,7 @@ module.exports = function dashboard(tg) {
     const parts=[];
     let speed;
     for (const {screen,previous} of slots || [{screen:0}]) {
-      const theme=(screenThemes || overrides[screen]) && sample.data.urgent && previous
+      const theme=(screenThemes || overrides[screen]) && sample.data.urgent && previous && Object.hasOwn(themes,previous)
         ? previous : overrides[screen] || screenThemes?.[screen] || settings.theme || shared.theme;
       const result=picture(theme,sample).result;
       speed=result.speed;

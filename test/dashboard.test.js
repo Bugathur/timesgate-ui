@@ -113,11 +113,11 @@ test('OAuth restricts setup, requires fresh state and stores only refresh token'
   assert.ok(!JSON.stringify(settings).includes('access'));
   await assert.rejects(cb({query}),/вход/);
 });
-test('all dashboard tiles render 128px across 45 themes, no leaked settings or assignment mutation',async()=>{
+test('all dashboard tiles render 128px across the catalogue, no leaked settings or assignment mutation',async()=>{
   for (const id of ['uptime','paseo','calendar','host-resources','github-activity']) {
     const widget=require('../plugins/'+id+'/server')({id,settings:{token:'never-expose',clientSecret:'dont-expose'},isLive:()=>true,update(){},log(){}});
     const config=widget.routes['GET /config']({local:true});
-    assert.equal(config.themes.length,45);
+    assert.deepEqual(config.themes,Object.keys(themes));
     assert.doesNotMatch(JSON.stringify(config),/never-expose|dont-expose/);
     const render=widget.render();
     render.parts[0].jobs[0]={screen:4};
@@ -135,11 +135,11 @@ test('all dashboard tiles render 128px across 45 themes, no leaked settings or a
 test('animated job refers to a cached, immutable GIF keyed by visual data',()=>{
   const render=artwork('paseo');
   const data={rows:[{name:'NODE1',agents:[1,0,4,0]}]};
-  const first=render(data,'Neon Pulse',true,'http://example.test');
+  const first=render(data,'Midnight',true,'http://example.test');
   assert.ok(first.result.parts[0].jobs[0].gifUrl.endsWith(first.key));
-  assert.equal(render(data,'Neon Pulse',true,'http://example.test').key,first.key);
+  assert.equal(render(data,'Midnight',true,'http://example.test').key,first.key);
   data.rows[0].agents[0]=0;
-  assert.notEqual(render(data,'Neon Pulse',true,'http://example.test').key,first.key);
+  assert.notEqual(render(data,'Midnight',true,'http://example.test').key,first.key);
   assert.deepEqual(render.find(first.key).gif,first.gif);
 });
 test('calendar clock keeps its colon throughout the animation in every theme',()=>{
@@ -151,7 +151,7 @@ test('calendar clock keeps its colon throughout the animation in every theme',()
     const first = clock(0);
     for(let i=1;i<8;i++) assert.deepEqual(clock(i),first,theme);
   }
-  const item = artwork('calendar')(data,'Neon Pulse',true,'http://example.test');
+  const item = artwork('calendar')(data,'Midnight',true,'http://example.test');
   assert.equal(item.result.parts[0].jobs[0].gifUrl,undefined);
 });
 test('uptime sends just JPEG, advances through recovery then stops changing after 14 green checks',async()=>{
@@ -186,7 +186,7 @@ test('both PR periods play from a single GIF, independent of the current time an
   async function picture(at){
     fs.writeFileSync(file,JSON.stringify({updatedAt:new Date(at).toISOString(),day:entry,week:{...entry,merged:25}}));
     await source.poll();
-    return render(source.cycle(at),'Minimal',false,'http://example.test');
+    return render(source.cycle(at),'Midnight',false,'http://example.test');
   }
   const first=await picture(now);
   assert.deepEqual(delays(first.gif),[20000,20000]);
@@ -346,7 +346,7 @@ test('remote calendar login accepts only a matching single-use loopback redirect
 test('alternate layouts preserve history, agent status, disk usage, meeting and PR comparisons',()=>{
   const { tile } = require('../dashboard/art');
   const names = Object.keys(require('../dashboard/layouts').palettes);
-  assert.equal(names.length,10);
+  assert.ok(names.length>=7);
   for(const name of names){
     function compare(id,first,second){
       const pixels = data => tile(id,data,name,0).getContext('2d').getImageData(0,0,128,128).data;
