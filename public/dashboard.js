@@ -59,23 +59,29 @@ window.setupDashboardPlugin = function setupDashboardPlugin(id) {
   let previewRequest=0;
   async function picture() {
     if (!ready) return;
-    const theme = value('theme') || value('globalTheme');
+    const slot=TG.state?.assignments?.indexOf(id) ?? -1;
+    const displayed=TG.state?.screenThemes?.[slot];
+    const selection=()=>original.randomScreens && slot>=0
+      ? displayed || original.screenThemes?.[slot] : value('theme') || value('globalTheme');
+    const theme = selection();
     const seq=++previewRequest;
     try {
-      const {key,globalTheme,dailyTheme,themeEdge}=await p.api('preview-key?theme='+encodeURIComponent(theme));
+      const {key,globalTheme,dailyTheme,themeEdge,randomScreens,screenThemes,edgeColor}=await p.api('preview-key?theme='+encodeURIComponent(theme));
       if (seq!==previewRequest) return;
       for (const [fieldKey,current] of Object.entries({globalTheme,dailyTheme,themeEdge})) {
         if (current===undefined || value(fieldKey)!==original[fieldKey]) continue;
         values.get(fieldKey)[fieldKey==='globalTheme'?'value':'checked']=current;
         original[fieldKey]=current;
       }
-      if (theme!==(value('theme') || value('globalTheme'))) return picture();
+      Object.assign(original,{randomScreens,screenThemes});
+      for (const k of ['globalTheme','theme','dailyTheme']) values.get(k).disabled=randomScreens;
+      if (theme!==selection()) return picture();
       if (preview.dataset.key!==key) {
         preview.dataset.key=key;
         preview.src='/api/'+id+'/preview.gif?v='+key+'&theme='+encodeURIComponent(theme);
       }
       subtitle.textContent=theme;
-      const color = value('themeEdge') && original.edgeColors[value('globalTheme')];
+      const color = value('themeEdge') && (randomScreens ? edgeColor : original.edgeColors[value('globalTheme')]);
       edge.textContent = color ? 'Края · '+color.toUpperCase() : 'Края · вручную';
       edge.style.borderColor = color || 'transparent';
       preview.style.boxShadow = color ? '0 0 14px '+color+'80' : '';
@@ -136,8 +142,8 @@ window.setupDashboardPlugin = function setupDashboardPlugin(id) {
     field(row,'globalTheme','Общая тема',s.themes,s.globalTheme).onchange=picture;
     field(row,'theme','Тема виджета',[['','Наследовать'],...s.themes],s.theme).onchange=picture;
     field(row,'dailyTheme','Случайная общая тема в 00:00 ('+s.rotationZone+')','checkbox',s.dailyTheme);
-    field(row,'themeEdge','Подсветка краёв по общей теме','checkbox',s.themeEdge).onchange=picture;
-    if (['calendar','paseo'].includes(id)) field(row,'animate','Анимация','checkbox',s.animate);
+    field(row,'themeEdge','Подсветка краёв по темам','checkbox',s.themeEdge).onchange=picture;
+    field(row,'animate','Анимация','checkbox',s.animate);
     if (id==='uptime') {
       const strip = add(form,'div',{className:'dash-history'});
       const update = async () => {

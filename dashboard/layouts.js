@@ -14,7 +14,7 @@ const colors = {
 const palettes = Object.fromEntries(
   Object.entries(colors).map(([name, s]) => [name, s.split(' ').map((c) => '#' + c)]),
 );
-function draw(g, id, data, theme, phase = 0) {
+function draw(g, id, data, theme, phase = 0, background = false) {
   const [bg, ink, muted, track, blue, green, red, gold, pink] = palettes[theme];
   const orbit = theme === 'Orbital',
     metro = theme === 'Metro Map',
@@ -108,8 +108,8 @@ function draw(g, id, data, theme, phase = 0) {
   function checker(x, y, n) {
     for (let i = 0; i < n; i++) rect(x + 4 * i, y + (i % 2) * 4, 4, 4, ink);
   }
-  rect(0, 0, 128, 128, bg);
-  if (city || orbit) {
+  if (!background) rect(0, 0, 128, 128, bg);
+  if (!background && (city || orbit)) {
     for (let i = 0; i < 42; i++) rect((i * 43) % 127, (i * i * 3) % 103, 1, 1, muted);
     if (city && id !== 'paseo') {
       arc(112, 11, 8, gold);

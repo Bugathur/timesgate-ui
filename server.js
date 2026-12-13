@@ -119,7 +119,18 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/health' && req.method === 'GET') return sendJson(res, 200, { ok: true });
     if (/^\/api\/[a-z-]+\/preview\.gif$/.test(url.pathname) && url.searchParams.has('v')) {
       const device = engine.units().find(u => u.ip === req.socket.remoteAddress.replace(/^::ffff:/,''));
-      if (device) res.once('finish', () => console.log(JSON.stringify({ unit:device.id, downloaded:url.pathname, status:res.statusCode })));
+      if (device) {
+        const started = Date.now(), initialBytes = req.socket.bytesWritten;
+        // Use Node's progressive headers so finish can inspect the plugin's writeHead values.
+        res.setHeader('Cache-Control','no-store');
+        res.once('finish', () => {
+          const responseBytes = req.socket.bytesWritten - initialBytes;
+          if (req.method === 'GET') require('./device-transport').downloaded(device.ip, url,
+            res.statusCode === 200 && res.getHeader('Content-Type') === 'image/gif' && Number(res.getHeader('Content-Length')) > 0);
+          console.log(JSON.stringify({unit:device.id, downloaded:url.pathname,
+            status:res.statusCode, responseBytes, responseMs:Date.now()-started}));
+        });
+      }
     }
     // Plugins: the manager at /api/plugins/…, and each plugin's own routes at /api/<id>/…
     if (url.pathname === '/api/plugins' || url.pathname.startsWith('/api/plugins/')) return await plugins.manage(req, res, url);
@@ -318,7 +329,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 plugins.init(engine, { readBody, sendJson, isLoopback, port: PORT });
-engine.init(plugins);
+engine.init(plugins, {monitor:true});
 buttons.init((id, args) => plugins.runAction(id, args), engine);
 
 server.listen(PORT, process.env.TG_BIND_ADDRESS || '0.0.0.0', () => {

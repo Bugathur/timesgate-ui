@@ -22,3 +22,11 @@
 .dashboard-panel .dash-subscription .dash-fields {margin-top:0}
 .dashboard-panel .dash-subscription .hint {margin-bottom:0}
 .dashboard-panel .dash-edge {margin-top:8px;padding:4px 0;border-inline:4px solid transparent;border-radius:4px}
+#theme-rotation {margin-top:20px;padding:14px 0;border-block:1px solid var(--line)}
+#theme-rotation .row {gap:12px 20px;margin:0}
+#theme-rotation .row label {display:inline-flex;align-items:center;gap:8px}
+#theme-minutes {width:86px}
+#theme-rotation .hint {margin:10px 0}
+#theme-rotation .theme-line {display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;font-size:13px;font-variant-numeric:tabular-nums}
+#theme-light::before {content:'';display:inline-block;width:10px;height:10px;margin-right:8px;background:var(--edge);border-radius:50%;box-shadow:0 0 8px var(--edge)}
+#theme-message {color:var(--accent)}

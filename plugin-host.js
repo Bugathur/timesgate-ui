@@ -158,10 +158,10 @@ function unload(rec) {
 // ---------- what the engine asks ----------
 const active = id => { const r = plugins.get(id); return r && r.enabled && !r.error ? r : null; };
 const hasFeed = id => !!active(id)?.impl.render;
-async function render(id, unit) {
+async function render(id, unit, slots) {
   const r = active(id);
   if (!r?.impl.render) throw new Error(`No plugin "${id}" to show`);
-  return r.impl.render(unit);
+  return r.impl.render(unit, slots);
 }
 // Called by the engine when a plugin starts being kept updated on some unit (on), or on none any
 // more (off). Repeats are ignored, so live() and poll only run on the change.

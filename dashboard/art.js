@@ -1,8 +1,11 @@
+const kinetic = require('./kinetic');
 const { createCanvas } = require('@napi-rs/canvas');
 const { quantize, GIFEncoder, applyPalette } = require('gifenc');
 const crypto = require('node:crypto');
 
 const {styles,palettes,backdrop} = require('./styles');
+const motion = require('./motion');
+const {lazyGif} = require('./motion-gif');
 const layouts = require('./layouts');
 const themes = {
   'Neon Pulse':['#040810','#f3f6ff','#a3b2ca','#222e43','#53caff','#46efaf','#ff627a','#ffc452','#b199ff'],
@@ -10,13 +13,14 @@ const themes = {
   'Retro Arcade':['#170b26','#fffbd6','#ffb9e8','#442052','#26e4ff','#72ff81','#ff4572','#ffdc4a','#fc7edd'],
   Terminal:['#021005','#a5ffae','#62bd80','#103f26','#46dcff','#26ff63','#ff6060','#f4e151','#91ffa3'],
   Minimal:['#000000','#ffffff','#bfbfbf','#2b2b2b','#73bdff','#56dc90','#ff625e','#ffd54d','#ccc9ff'],
-  ...palettes, ...layouts.palettes
+  ...palettes, ...layouts.palettes, ...kinetic.palettes
 };
 
-function tile(id, data, theme, phase) {
-  const canvas = createCanvas(128,128), g = canvas.getContext('2d');
+function tile(id, data, theme, phase, background) {
+  const canvas = background || createCanvas(128,128), g = canvas.getContext('2d');
+  if (Object.hasOwn(kinetic.palettes,theme)) { kinetic.draw(g,id,data,theme,0); return canvas; }
   if (Object.hasOwn(layouts.palettes,theme)) {
-    layouts.draw(g,id,data,theme,phase);
+    layouts.draw(g,id,data,theme,phase,!!background);
     return canvas;
   }
   const [bg,ink,muted,line,blue,green,red,gold,violet] = themes[theme];
@@ -70,8 +74,10 @@ function tile(id, data, theme, phase) {
       for(let j=0;j<6;j++) box(x-2+j,y+2-j,2,2,bg);
     } else text(s,x,y+4,12,bg,'center');
   }
-  box(0,0,128,128,bg);
-  backdrop(theme,box,id==='paseo'?phase:0);
+  if (!background) {
+    box(0,0,128,128,bg);
+    backdrop(theme,box,id==='paseo'?phase:0);
+  }
   if (id === 'uptime') {
     const palette = { up:green, warn:gold, down:red, unknown:muted };
     data.rows.forEach(({name,state,history},i) => {
@@ -195,6 +201,15 @@ function tile(id, data, theme, phase) {
   return canvas;
 }
 
+function motionFrame(canvas, id, data, theme, t) {
+  const g = canvas.getContext('2d');
+  g.save();
+  const complete = motion.draw(g, id, data, theme, themes[theme], t);
+  g.restore();
+  if (!complete) tile(id, data, theme, 0, canvas);
+  return canvas;
+}
+
 // Keep recent immutable encodings for the device while commands wait in its shared queue.
 function artwork(id) {
   const cache = new Map();
@@ -202,9 +217,28 @@ function artwork(id) {
     // Keep an identical key across wall-clock rotations. The panels advance
     // using GIF frame delays, without a new PlayGif request at each boundary.
     const loop = data.slides?.length > 1;
-    if (loop || id==='uptime' || id==='host-resources') animate=false;
+    const moving = animate && motion.supports(theme);
+    if (!moving && (loop || !['calendar','paseo'].includes(id))) animate=false;
     const key = crypto.createHash('sha256').update(JSON.stringify([id,theme,animate,data,base])).digest('hex').slice(0,24);
     if (cache.has(key)) return cache.get(key);
+    if (moving) {
+      const slides = loop ? data.slides : [data];
+      const period=Object.hasOwn(kinetic.palettes,theme)?5000:12000;
+      const speed = loop ? data.seconds*1000 : period;
+      const paint = (canvas,slide,t) => motionFrame(canvas,id,slide,theme,t);
+      const first = paint(createCanvas(128,128),slides[0],0);
+      const gif = lazyGif(slides,paint,speed,period);
+      const job = {screen:0, frames:[first], urgent:!!data.urgent};
+      if (loop && id==='host-resources') job.cycleMs=speed*slides.length;
+      if (base) {
+        job.gifUrl=base+'/api/'+id+'/preview.gif?v='+key;
+        job.prepare=gif.prepare;
+      }
+      const item={key,get gif(){return gif.read()},result:{speed:loop?speed:100,parts:[{key,jobs:[job]}]}};
+      cache.set(key,item);
+      if(cache.size>12) cache.delete(cache.keys().next().value);
+      return item;
+    }
     const first = tile(id,data.slides?.[0] || data,theme,0);
     const frames = [first];
     const speed = loop ? data.seconds*1000 : theme==='Midnight'?360:180;
@@ -232,4 +266,4 @@ function artwork(id) {
   render.find = key => cache.get(key);
   return render;
 }
-module.exports = {tile, themes, artwork};
+module.exports = {tile, themes, artwork, motionFrame};

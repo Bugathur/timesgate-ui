@@ -1,5 +1,6 @@
 const { read, write, check, local, number } = require('./common');
 const { artwork, themes } = require('./art');
+const { dominant } = require('./edge');
 const edgeColors = require('./edge').edgeColors(themes);
 const { collector, editHosts, hosts, metricNames } = require('./collector');
 const resources = require('../resource-settings');
@@ -15,14 +16,21 @@ const defaults = {
   'github-activity':{ zone:'Europe/Moscow', rotation:20, scope:'all', owners:'', repos:'', by:'me', authors:'', merge:'author', full:false }
 };
 const rotation = require('./rotation');
-const shared = { dailyTheme:false, themeEdge:true, theme:'Neon Pulse', ...read('dashboard', {}) };
+const shared = { dailyTheme:false, randomScreens:false, themeMinutes:10, themeEdge:true, theme:'Neon Pulse', ...read('dashboard', {}) };
 const collectors = collector(shared);
 const active = new Map();
 let cancelRotation;
-function syncRotation() {
-  if (shared.dailyTheme && active.size) {
+function rotationInfo() {
+  const { randomScreens, themeMinutes, nextThemeAt, screenThemes, themeEdge, theme }=shared;
+  const colors=randomScreens ? screenThemes.map(name=>edgeColors[name]) : [edgeColors[theme]];
+  return { randomScreens,themeMinutes,nextThemeAt:randomScreens ? nextThemeAt : null,
+    screenThemes:randomScreens ? screenThemes : null,edgeColor:themeEdge ? dominant(colors) : null };
+}
+function syncRotation(reset=false) {
+  if (reset) { cancelRotation?.(); cancelRotation=undefined; }
+  if ((shared.randomScreens || shared.dailyTheme) && active.size) {
     cancelRotation ??= rotation.schedule(shared, themes, next=>write('dashboard',next), ()=>{
-      for (const {tg,settings} of active.values()) if (!settings.theme || shared.themeEdge) tg.update();
+      for (const {tg,settings} of active.values()) if (shared.randomScreens || !settings.theme || shared.themeEdge) tg.update();
     }, console.error);
   } else {
     cancelRotation?.();
@@ -73,7 +81,9 @@ function collectorSource(id, settings) {
 module.exports = function dashboard(tg) {
   const id = tg.id, isCollector = ['paseo','host-resources'].includes(id);
   const settings = { theme:'', animate:true, ...defaults[id], ...tg.settings };
-  if (['uptime','host-resources','github-activity'].includes(id)) settings.animate=false;
+  // Earlier versions wrote animate:false unconditionally for these widgets.
+  const legacyForcedOff = ['uptime','host-resources','github-activity'].includes(id);
+  if (legacyForcedOff) settings.animate=settings.motionEnabled ?? true;
   const save = () => write(id,settings);
   const source = id === 'uptime' ? uptime.uptime(settings)
     : id === 'calendar' ? calendar.calendar(settings,save,()=>refresh(true))
@@ -95,8 +105,8 @@ module.exports = function dashboard(tg) {
   active.set(id, { tg, refresh, settings });
   syncRotation();
   function info() {
-    const { token, clientSecret, refreshToken, ics, ...fields } = settings;
-    const common = { globalTheme:shared.theme, dailyTheme:shared.dailyTheme, themeEdge:shared.themeEdge, edgeColors, rotationZone:rotation.zone, themes:Object.keys(themes) };
+    const { token, clientSecret, refreshToken, ics, motionEnabled, ...fields } = settings;
+    const common = { ...rotationInfo(), globalTheme:shared.theme, dailyTheme:shared.dailyTheme, themeEdge:shared.themeEdge, edgeColors, rotationZone:rotation.zone, themes:Object.keys(themes) };
     if (isCollector) {
       common.hosts = hosts(shared).map(({ token, ...h }) => ({ ...h, hasToken:!!token }));
       common.metrics = metricNames;
@@ -110,7 +120,10 @@ module.exports = function dashboard(tg) {
       check(!body.theme || Object.hasOwn(themes,body.theme), 'Неизвестная тема');
       next.theme = body.theme;
     }
-    if ('animate' in body && ['paseo','calendar'].includes(id)) next.animate = !!body.animate;
+    if ('animate' in body) {
+      next.animate = !!body.animate;
+      if (legacyForcedOff) next.motionEnabled=next.animate;
+    }
     if ('zone' in settings && body.zone) {
       try { new Intl.DateTimeFormat('ru', { timeZone:body.zone }); }
       catch { check(false, 'Неверный часовой пояс'); }
@@ -140,13 +153,22 @@ module.exports = function dashboard(tg) {
       check(typeof body.themeEdge==='boolean', 'Некорректный режим подсветки');
       global.themeEdge = body.themeEdge;
     }
+    if ('randomScreens' in body) {
+      check(typeof body.randomScreens==='boolean','Некорректный режим смены тем');
+      global.randomScreens=body.randomScreens;
+    }
+    if ('themeMinutes' in body) global.themeMinutes=number(body.themeMinutes,1,1440);
+    const modeChange=global.randomScreens!==shared.randomScreens;
+    const intervalChange=global.themeMinutes!==shared.themeMinutes;
+    if (global.randomScreens && modeChange) Object.assign(global,rotation.advance(global,themes,Date.now()));
+    else if (global.randomScreens && intervalChange) global.nextThemeAt=Date.now()+global.themeMinutes*60000;
     const edgeChange = global.themeEdge !== shared.themeEdge;
     const rotationChange = global.dailyTheme !== shared.dailyTheme;
-    if (global.dailyTheme && (rotationChange || themeChange)) global.rotationDate = rotation.today();
-    if (hostChange || themeChange || edgeChange || rotationChange) {
+    if (global.dailyTheme && (modeChange || rotationChange || themeChange)) global.rotationDate = rotation.today();
+    if (hostChange || themeChange || edgeChange || rotationChange || modeChange || intervalChange) {
       write('dashboard',global);
       Object.assign(shared,global);
-      syncRotation();
+      syncRotation(modeChange || intervalChange);
     }
     if (hostChange) collectors.reset();
     if (JSON.stringify(next) !== JSON.stringify(settings)) {
@@ -158,28 +180,45 @@ module.exports = function dashboard(tg) {
     } else tg.update();
     for (const [other, entry] of active) {
       if (hostChange && ['paseo','host-resources'].includes(other)) entry.refresh();
-      if (themeChange || edgeChange) entry.tg.update();
+      if (themeChange || edgeChange || modeChange) entry.tg.update();
     }
     if (id==='calendar' && body.ics && busy) return busy.then(()=>busy).then(info);
     return info();
   }
-  function picture(theme) {
+  function snapshot() {
     const base=resources.get(), now=Date.now();
     const data = source.cycle && base ? source.cycle(now) : source.view(now);
+    return {base,data};
+  }
+  function picture(theme, {base,data}=snapshot()) {
     return paint(data,theme || settings.theme || shared.theme,settings.animate,base);
   }
-  function renderReady() {
-    const { speed,parts } = picture().result;
-    // The engine remaps tile 0 to a unit's selected screens in place.
-    return {speed,edgeColor:shared.themeEdge ? edgeColors[shared.theme] : null,parts:parts.map(p => ({...p,jobs:p.jobs.slice()}))};
+  function renderReady(slots) {
+    const {edgeColor,screenThemes}=rotationInfo();
+    const sample=snapshot();
+    // Sample once even when the same widget owns several physical screens.
+    const parts=[];
+    let speed;
+    for (const {screen,previous} of slots || [{screen:0}]) {
+      const theme=screenThemes
+        ? (sample.data.urgent && previous ? previous : screenThemes[screen])
+        : settings.theme || shared.theme;
+      const result=picture(theme,sample).result;
+      speed=result.speed;
+      for(const part of result.parts) parts.push({...part,jobs:part.jobs.map(job=>({
+        ...job,screen,theme,speed:result.speed,
+        cycleMs:job.cycleMs || (screenThemes && sample.data.slides?.length>1 ? result.speed*sample.data.slides.length : 0)
+      }))});
+    }
+    return {speed,edgeColor,parts};
   }
   return {
     // Server refreshes continue even without any browser tabs.
     live(on) { if (on) refresh(); },
     poll:{ every:id === 'uptime' ? 1000 : 5000, run: () => refresh() },
-    state:() => ({ theme:settings.theme || shared.theme, error:source.info?.().error || '' }),
+    state:() => ({ rotation:rotationInfo(), theme:settings.theme || shared.theme, error:source.info?.().error || '' }),
     // On gallery return use the latest completed samples, even if another poll is in flight.
-    render() { return busy && isCollector && !sampled ? busy.then(renderReady) : renderReady(); },
+    render(unit,slots) { return busy && isCollector && !sampled ? busy.then(()=>renderReady(slots)) : renderReady(slots); },
     routes:{
       'GET /config': ctx => { local(ctx); return info(); },
       'POST /config': ctx => { local(ctx); return change(ctx); },
@@ -189,7 +228,7 @@ module.exports = function dashboard(tg) {
         const theme=ctx.query.get('theme');
         if (theme) check(Object.hasOwn(themes,theme), 'Неизвестная тема');
         if (!tg.isLive()) await refresh();
-        return {key:picture(theme).key,globalTheme:shared.theme,dailyTheme:shared.dailyTheme,themeEdge:shared.themeEdge};
+        return {...rotationInfo(),key:picture(theme).key,globalTheme:shared.theme,dailyTheme:shared.dailyTheme,themeEdge:shared.themeEdge};
       },
       'GET /preview.gif': ctx => {
         const version = ctx.query.get('v');

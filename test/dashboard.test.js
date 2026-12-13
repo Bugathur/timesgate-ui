@@ -113,11 +113,11 @@ test('OAuth restricts setup, requires fresh state and stores only refresh token'
   assert.ok(!JSON.stringify(settings).includes('access'));
   await assert.rejects(cb({query}),/вход/);
 });
-test('all dashboard tiles render 128px across 25 themes, no leaked settings or assignment mutation',async()=>{
+test('all dashboard tiles render 128px across 45 themes, no leaked settings or assignment mutation',async()=>{
   for (const id of ['uptime','paseo','calendar','host-resources','github-activity']) {
     const widget=require('../plugins/'+id+'/server')({id,settings:{token:'never-expose',clientSecret:'dont-expose'},isLive:()=>true,update(){},log(){}});
     const config=widget.routes['GET /config']({local:true});
-    assert.equal(config.themes.length,25);
+    assert.equal(config.themes.length,45);
     assert.doesNotMatch(JSON.stringify(config),/never-expose|dont-expose/);
     const render=widget.render();
     render.parts[0].jobs[0]={screen:4};

@@ -107,11 +107,50 @@
       const asset=data.collection?.asset;if(asset?.previewUrl)for(let screen=0;screen<5;screen++){cloudTiles[screen]={url:asset.previewUrl,catalog:true,...(asset.width>=4*asset.height?{crop:{screen,width:asset.width,height:asset.height}}:{})};renderScreen(screen);}
     }catch{};
   }
+  const form=document.getElementById('theme-rotation');
+  const enabled=document.getElementById('random-screens'), minutes=document.getElementById('theme-minutes');
+  const message=document.getElementById('theme-message'), light=document.getElementById('theme-light');
+  let dirty=false, sourceId;
+  form.oninput=()=>{dirty=true; message.textContent='';};
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const button=form.querySelector('button');
+    button.disabled=true;
+    try {
+      await TG.plugin(sourceId).api('config',{randomScreens:enabled.checked,themeMinutes:minutes.valueAsNumber});
+      dirty=false;
+      await pollEngine();
+      message.textContent='Сохранено';
+    } catch (error) {message.textContent=error.message;}
+    finally {button.disabled=false;}
+  };
+  function showRotation(next){
+    const plugin=Object.entries(next.plugins || {}).find(([,v])=>typeof v?.rotation?.randomScreens==='boolean');
+    form.hidden=!plugin;
+    if(!plugin)return;
+    sourceId=plugin[0];
+    const r=plugin[1].rotation;
+    if(!dirty){
+      enabled.checked=r.randomScreens;
+      minutes.value=r.themeMinutes;
+    }
+    light.hidden=!r.randomScreens || !r.edgeColor;
+    if(!light.hidden){
+      light.style.setProperty('--edge',r.edgeColor);
+      light.textContent='Подсветка '+r.edgeColor.toUpperCase();
+    }
+    document.getElementById('theme-next').textContent=r.randomScreens
+      ? 'Следующая смена в '+new Date(r.nextThemeAt).toLocaleTimeString('ru-RU')
+      : 'Используются настройки тем виджетов';
+  }
   onEngineState(next=>{
     state=next;
+    showRotation(next);
     if(activeUnit!==next.unit){activeUnit=next.unit;epoch++;keys.clear();localSending.clear();cloudTiles={};try{descriptors=JSON.parse(localStorage.getItem('tg-screen-artwork-'+activeUnit)||'{}');}catch{descriptors={};}
       for(const [screen,t]of tiles.entries()){t.contentToken=null;t.request++;t.picture.hidden=true;t.button.classList.remove('has-artwork');t.canvas.getContext('2d').clearRect(0,0,128,128);if(descriptors[screen])display(screen,descriptors[screen]);else badge(screen,'Загрузка…');}loadCloud();}
-    for(const [screen,t]of tiles.entries()){const label=TGScreenActions.describe(next.screenContent?.[screen]);t.caption.textContent=label;t.button.setAttribute('aria-label','Экран '+(screen+1)+'. '+label);renderScreen(screen);}updateCurrent();
+    for(const [screen,t]of tiles.entries()){const label=TGScreenActions.describe(next.screenContent?.[screen]);const theme=next.screenThemes?.[screen];
+      t.caption.textContent=theme && next.plugins?.[next.assignments?.[screen]]?.rotation?.randomScreens
+        ? label+' · '+theme : label;t.button.setAttribute('aria-label','Экран '+(screen+1)+'. '+label);renderScreen(screen);}updateCurrent();
   });
   new MutationObserver(()=>{if(!heading.classList.contains('navigation-hidden')&&Date.now()-lastCloud>60000)loadCloud();}).observe(heading,{attributes:true,attributeFilter:['class']});
   selected=new Set([TGScreenActions.focused]);drawSel();updateCurrent();

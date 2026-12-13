@@ -13,7 +13,27 @@
   const warning = document.createElement('div'); warning.className = 'transport-warning'; warning.hidden = true; warning.setAttribute('role', 'status');
   warning.append(document.createTextNode('Отправка на устройство приостановлена. '));
   const openTransport = document.createElement('button'); openTransport.textContent = 'Открыть управление отправкой'; openTransport.onclick = () => show('device-output'); warning.append(openTransport); header.after(warning);
-  onEngineState(state => { warning.hidden = !state.transport?.paused; document.querySelector('#transport-state').textContent = state.transport?.paused ? 'Отправка приостановлена' : 'Отправка работает'; });
+  const labels = { online:'Часы на связи', offline:'Нет связи с часами', connecting:'Проверяем связь',
+    restoring:'Обновляем экраны', disabled:'Обмен отключён на сервере', paused:'Отправка остановлена вручную' };
+  const stamp = time => new Date(time).toLocaleString('ru-RU');
+  onEngineState(s => {
+    const t = s.transport, output = document.querySelector('#transport-state');
+    warning.hidden = !s.deviceKnown || !t?.paused;
+    if (!s.deviceKnown || !t) { output.textContent = 'Укажите адрес часов'; return; }
+    const title = labels[t.state] || 'Нет данных';
+    const retry = t.nextRetryAt ? `Повторная проверка №${t.failures} через ${Math.max(0, Math.ceil((t.nextRetryAt-Date.now())/1000))} с` : '';
+    warning.firstChild.textContent = `${title}. ${retry} `;
+    const lines = [title, retry];
+    if (s.screenOn && t.total) lines.push(`Автоматические экраны: ${t.synced}/${t.total}`);
+    if (t.lastSuccessAt) lines.push(`Последний обмен: ${stamp(t.lastSuccessAt)}`);
+    if (t.lastErrorAt) lines.push(`Последняя ошибка: ${stamp(t.lastErrorAt)} · ${t.lastCommand}: ${t.lastError}`);
+    if (t.recoveries) lines.push(`Восстановлений: ${t.recoveries} · Последний перерыв: ${Math.round(t.lastOutageMs/1000)} с`);
+    output.textContent = lines.filter(Boolean).join('\n');
+    const unit = s.units?.find(item => item.id === s.unit);
+    if (unit?.ip === document.querySelector('#ip').value.trim()) {
+      setStatus(t.state === 'online' ? 'ok' : t.state === 'offline' ? 'err' : '', title);
+    }
+  });
   const nav = document.createElement('nav'); nav.className = 'navigation'; nav.setAttribute('aria-label', 'Разделы приложения');
   const tabs = document.createElement('div'); tabs.className = 'navigation-tabs';
   const select = document.createElement('select'); select.setAttribute('aria-label', 'Раздел');
