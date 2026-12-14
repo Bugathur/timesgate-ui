@@ -1,0 +1,9 @@
+services:
+  app:
+    build:
+      target: gpu
+    environment:
+      TG_RENDER_BACKEND: '${TG_RENDER_BACKEND:-gpu}'
+      NVIDIA_DRIVER_CAPABILITIES: graphics,utility,compute
+    devices:
+      - nvidia.com/gpu=0

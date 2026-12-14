@@ -14,6 +14,9 @@ services:
       TG_RESOURCE_BASE_URL: '${TG_RESOURCE_BASE_URL:-}'
       TG_TRUSTED_PROXIES: '127.0.0.1,::1'
       TG_STATE_FILE: /app/data/engine.json
+      TG_RENDER_BACKEND: '${TG_RENDER_BACKEND:-cpu}'
+      TG_RENDER_FALLBACK: '${TG_RENDER_FALLBACK:-cpu}'
+      TG_RENDER_TIMEOUT_MS: '${TG_RENDER_TIMEOUT_MS:-60000}'
     volumes:
       - ./runtime/data:/app/data
       - ./runtime/uploads:/app/uploads

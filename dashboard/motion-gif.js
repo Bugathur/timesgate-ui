@@ -76,7 +76,7 @@ function write(enc, frame, prev, palette, delay) {
     b.writeUInt16LE(top, offset + 11);
   }
 }
-function* encode(slides, paint, milliseconds, period = 12000) {
+function* encode(slides, paint, milliseconds, period = 12000, gpu) {
   const canvas = createCanvas(128, 128),
     ctx = canvas.getContext('2d');
   function pixels(slide, phase) {
@@ -92,10 +92,12 @@ function* encode(slides, paint, milliseconds, period = 12000) {
   }
   const sample = Buffer.concat(samples);
   const palette=quantize(sample,127),index=indexPixels(palette),enc=GIFEncoder();
+  gpu?.palette(palette);
   const frames=framesFor(milliseconds),loop=framesFor(period);
   let total=0;
   for(const slide of slides){
     let last=null;
+    let batch;
     // The first frame on each page is full. Cache only deltas; the 5s and
     // 12s cycles repeat on whole seconds, including their delay pattern.
     const blocks=new Map();
@@ -103,7 +105,12 @@ function* encode(slides, paint, milliseconds, period = 12000) {
       const step=total%loop;
       if(blocks.has(step))enc.stream.writeBytesView(blocks.get(step));
       else{
-        const current=index(pixels(slide,step/loop));
+        if (gpu && !batch?.length) {
+          const n=Math.min(32,frames-k,loop+1-k);
+          const phases=Array.from({length:n},(_,i)=>((total+i)%loop)/loop);
+          batch=gpu.frames(slide,phases,pixels);
+        }
+        const current=gpu ? batch.shift() : index(pixels(slide,step/loop));
         const offset=enc.bytesView().length;
         write(enc,current,last,palette,delay(total));
         if(k && k+loop<frames)blocks.set(step,enc.bytesView().slice(offset));
@@ -146,4 +153,4 @@ function lazyGif(...args) {
     },
   };
 }
-module.exports = { lazyGif };
+module.exports = { lazyGif, indexPixels };

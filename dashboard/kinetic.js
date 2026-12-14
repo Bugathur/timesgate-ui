@@ -32,12 +32,12 @@ const {compile}=require('./theme-program');
 function register(pkg) {
   const {name,widget,layout,face,palette,tree}=pkg;
   if(pkg.digest || pkg.canvas){
-    scenes[name]={palette,widget,illustrated:true,hybrid:require('../hybrid/player').player(pkg)};
+    scenes[name]={pkg,palette,widget,illustrated:true,hybrid:require('../hybrid/player').player(pkg)};
     if(tree)Object.assign(scenes[name],{full:pkg.full,run:compile(tree),face,style:pkg.style});
     palettes[name]=palette;
     return;
   }
-  scenes[name]={full:pkg.full,palette,widget,layout,face,illustrated:true,run:compile(tree),};
+  scenes[name]={pkg,full:pkg.full,palette,widget,layout,face,illustrated:true,run:compile(tree),};
   palettes[name]=palette;
 }
 function remove(name) { delete scenes[name]; delete palettes[name]; }
@@ -565,6 +565,7 @@ function draw(g, id, data, theme, t, scene=scenes[theme]) {
         x = 49 + load[i] * 0.33 + (5 + load[i] * 0.05) * sin(2 * a + i * 0.9);
       tx(metrics[i], 20, y, 12, F, 37, 'Sans Mono');
       tx(value(i), 112, y, 17, pci(i), 29);
+      if(scene.labelsOnly)return;
       rect(43, y - 6, x - 43, 12, E);
       times(6, (j) => {
         let w = (x - 43) / 6,

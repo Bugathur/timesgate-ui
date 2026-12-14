@@ -43,14 +43,20 @@ function artwork(id) {
         return canvas;
       };
       const first = paint(createCanvas(128,128),slides[0],0);
-      const gif = lazyGif(slides,paint,speed,period);
+      let bytes, pending;
+      const read=()=>bytes ??= lazyGif(slides,paint,speed,period).read();
+      function prepare(){
+        if(bytes)return Promise.resolve(bytes);
+        return pending ??= require('../renderer').submit({id,theme,slides,speed,period,pkg:version?.pkg})
+          .then(result=>bytes ??= result).finally(()=>{pending=null;});
+      }
       const job = {screen:0, frames:[first], urgent:!!data.urgent};
       if (loop && id==='host-resources') job.cycleMs=speed*slides.length;
       if (base) {
         job.gifUrl=base+'/api/'+id+'/preview.gif?v='+key;
-        job.prepare=gif.prepare;
+        job.prepare=prepare;
       }
-      const item={key,get gif(){return gif.read()},result:{speed:loop?speed:Math.round(scene.delay),parts:[{key,jobs:[job]}]}};
+      const item={key,prepare,get gif(){return read()},result:{speed:loop?speed:Math.round(scene.delay),parts:[{key,jobs:[job]}]}};
       cache.set(key,item);
       if(cache.size>12) cache.delete(cache.keys().next().value);
       return item;

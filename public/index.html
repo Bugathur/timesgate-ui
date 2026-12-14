@@ -447,6 +447,7 @@
     <h2 style="margin-top:16px">This computer</h2>
     <div id="sysGauges" class="gauges" title="The computer running the controller (updated every 5 seconds)"></div>
     <p id="sysInfo" class="hint" style="margin-top:6px">…</p>
+    <p id="renderInfo" class="hint"></p>
   </section>
 
   <section class="wide" id="buttons" data-navigation-group="Настройки">
@@ -1212,6 +1213,12 @@ function setGauge(id, label, value, { min = 0, max = 100, unit = '%', levels, wo
 async function showSystem() {
   try {
     const d = await (await fetch('/api/system')).json();
+    if (d.renderer) {
+      const {mode,last,queue,running}=d.renderer;
+      $('renderInfo').textContent = [`Рендеринг: ${mode}`,last?.device,
+        last && `${last.widget} / ${last.theme}: ${last.backend}`,
+        running?'Генерация':'Ожидание',`В очереди: ${queue}`].filter(Boolean).join(' · ');
+    }
     const dur = t => t >= 172800 ? Math.round(t / 86400) + ' дн.' : t >= 7200 ? Math.round(t / 3600) + ' ч' : Math.max(1, Math.round(t / 60)) + ' мин';
     const busy = ['низкая загрузка', 'занят', 'высокая загрузка', 'полная загрузка'];
     // Always in this order; a gauge with no reading yet (or no sensor) is hidden.
