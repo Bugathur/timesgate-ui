@@ -15,7 +15,7 @@ const names = [
   'Warhammer Gothic',
 ];
 module.exports = { supports: (theme) => names.includes(theme) || Object.hasOwn(kinetic.palettes,theme), draw };
-function draw(g, id, data, theme, colors, t) {
+function draw(g, id, data, theme, colors, t, layer) {
   if (Object.hasOwn(kinetic.palettes,theme)) return kinetic.draw(g,id,data,theme,t);
   const [bg, ink, muted, track, blue, green, red, gold, pink] = colors,
     a = t * T;
@@ -33,7 +33,7 @@ function draw(g, id, data, theme, colors, t) {
     Sakura: sakura,
     'Warhammer Gothic': gothic,
   };
-  rect(0, 0, 128, 128, bg);
+  if (!layer) rect(0, 0, 128, 128, bg);
   const complete = scenes[theme]();
   if (!complete)
     rect(0, 0, 128, 128, bg + (theme === 'Outrun' || theme === 'Warhammer Gothic' ? 'bd' : '99'));
@@ -383,8 +383,12 @@ function draw(g, id, data, theme, colors, t) {
     return true;
   }
   function outrun() {
+    if (layer === 'text') { labels(); return true; }
+    if (layer === 'car') { car(); return true; }
     rect(0, 0, 128, 128, grad(0, 86, ['#190d40', '#802678', '#ff537d']));
-    stars(45, 34);
+    if (layer === 'sky') { road(); return true; }
+    if (layer === 'sun') g.clearRect(0,0,128,128);
+    else stars(45,34);
     glow(64, 52, 55, '#ff5a5780');
     for (let j = 0; j < 59; j++) {
       const w = sqrt(max(0, 29 ** 2 - (j - 29) ** 2));
@@ -397,6 +401,7 @@ function draw(g, id, data, theme, colors, t) {
           j < 12 ? '#fff272' : j < 24 ? '#ffbc42' : j < 40 ? '#ff7742' : '#ff396b',
         );
     }
+    if (layer === 'sun') return true;
     for (let l = 0; l < 2; l++)
       for (let x = 0; x < 128; x++) {
         const z = T * (x / 128 + t * (1 + l)),
@@ -405,13 +410,21 @@ function draw(g, id, data, theme, colors, t) {
         rect(x, y, 1, 26, l ? '#251442' : '#682375');
         rect(x, y, 1, 1, l ? '#b74eba' : '#ed77c1');
       }
-    rect(0, 84, 128, 44, '#170f39');
-    for (let i = -11; i < 12; i++) line(64 + i * 6, 84, 64 + i * 32, 128, '#933290', 1);
+    road();
+    function road() {
+      rect(0, 84, 128, 44, '#170f39');
+      for (let i = -11; i < 12; i++) line(64 + i * 6, 84, 64 + i * 32, 128, '#933290', 1);
+    }
     for (let i = 0; i < 8; i++) {
       const p = (t * 2 + i / 8) % 1;
       rect(0, 84 + pow(p, 2) * 45, 128, p > 0.8 ? 2 : 1, p > 0.8 ? pink : '#b436a3');
     }
     rect(0, 83, 128, 2, blue);
+    labels();
+    car();
+    return !!data.clock;
+  }
+  function labels() {
     if (data.clock) {
       rect(7, 33, 114, 31, '#1b0d38ee');
       text(data.clock, 64, 51, 32, '#c3227b', 108);
@@ -422,6 +435,8 @@ function draw(g, id, data, theme, colors, t) {
       text(data.title, 64, 11, 10, ink, 112);
       if (data.subtitle) text(data.subtitle, 64, 22, 9, blue, 112);
     }
+  }
+  function car() {
     const dx = round(64 + sin(a) * 9);
     glow(dx, 112, 21, '#ff278d8f');
     sprite(
@@ -440,7 +455,6 @@ function draw(g, id, data, theme, colors, t) {
       false,
       2,
     );
-    return !!data.clock;
   }
   function sea() {
     rect(0, 0, 128, 128, grad(0, 128, ['#09638a', '#003a56', '#041832']));
@@ -516,7 +530,7 @@ function draw(g, id, data, theme, colors, t) {
     return true;
   }
   function matrix() {
-    for (let i = 0; i < 21; i++) {
+    if(!layer) for (let i = 0; i < 21; i++) {
       const offset = rnd(),
         x = i * 6 + 1,
         n = 6 + floor(rnd() * 10),

@@ -124,7 +124,7 @@ test('all dashboard tiles render 128px across the catalogue, no leaked settings 
     assert.equal(widget.render().parts[0].jobs[0].screen,0);
     for(const theme of Object.keys(themes)){
       let bytes;
-      widget.routes['GET /preview.gif']({query:new URLSearchParams({theme}),res:{writeHead(){},end(b){bytes=b;}}});
+      await widget.routes['GET /preview.gif']({query:new URLSearchParams({theme}),res:{writeHead(){},end(b){bytes=b;}}});
       assert.equal(bytes.subarray(0,3).toString(),'GIF');
       assert.equal(bytes.readUInt16LE(6),128);
       assert.equal(bytes.readUInt16LE(8),128);

@@ -101,7 +101,7 @@ function systemStats() {
   try { temp = Math.round(Number(fs.readFileSync('/sys/class/thermal/thermal_zone0/temp', 'utf8')) / 100) / 10; } catch {}   // a Pi's CPU temperature
   let free = os.freemem();
   try { free = Number(/MemAvailable:s+(d+)/.exec(fs.readFileSync('/proc/meminfo', 'utf8'))[1]) * 1024; } catch {}   // Linux: free memory, not counting the disk cache
-  return { host: os.hostname(), platform: process.platform, cores: os.cpus().length, cpu: sys.cpu, controllerCpu: sys.proc, temp,
+  return { renderer:require('./renderer').status(), host: os.hostname(), platform: process.platform, cores: os.cpus().length, cpu: sys.cpu, controllerCpu: sys.proc, temp,
     load: Math.round(os.loadavg()[0] * 100) / 100, memTotalMB: Math.round(os.totalmem() / 1048576), memUsedMB: Math.round((os.totalmem() - free) / 1048576),
     controllerMB: Math.round(process.memoryUsage().rss / 1048576), uptimeS: Math.round(os.uptime()), runningS: Math.round(process.uptime()), node: process.version };
 }
