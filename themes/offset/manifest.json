@@ -1,0 +1,5 @@
+{
+  "id":"offset","name":"Offset","apiVersion":2,"version":"1.0.0",
+  "widget":"calendar","style":"offset",
+  "palette":["#17161b","#f34d2b","#00a4bf","#ffce20","#ffefca"]
+}

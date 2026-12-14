@@ -1,0 +1,5 @@
+{
+  "id":"gantry", "name":"Gantry", "apiVersion":2, "version":"1.0.0",
+  "widget":"calendar", "style":"gantry",
+  "palette":["#08132b","#ff3239","#fff9e6","#49edff","#ffb32a"]
+}

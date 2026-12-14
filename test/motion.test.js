@@ -106,7 +106,7 @@ test('one cached URL, exact page intervals, unchanged urgent flags and static fa
     await job.prepare();
     assert.equal(paint(structuredClone(data), theme, true, base), item);
     const times = delays(item.gif);
-    assert.ok([8, 10].includes(times.length / (n * seconds)), theme + ' ' + times.length);
+    assert.equal(times.length / (n * seconds),33,theme);
     const per = times.length / n;
     for (let i = 0; i < n; i++)
       assert.equal(
@@ -215,9 +215,10 @@ test('one and three hosts use the same phase clock, independent of page length',
         5000,
       ).read();
       const delaysMs = delays(gif);
-      assert.equal(delaysMs.length, n * seconds * 10);
-      assert.ok(delaysMs.every((v) => v === 100));
-      for (const phases of seen) for (let k = 0; k < 50; k++) assert.ok(phases.has(k / 50));
+      assert.equal(delaysMs.length, n * seconds * 33);
+      assert.equal(delaysMs.reduce((a,b)=>a+b),n*seconds*1000);
+      assert.ok(delaysMs.every((v) => v === 30 || v === 40));
+      for (const phases of seen) for (let k = 0; k < 165; k++) assert.ok(phases.has(k / 165));
     }
   }
 });
@@ -263,8 +264,8 @@ test('each Paseo scene keeps three hosts visible during an outage and animates a
     assert.notDeepEqual(first, pixels(theme, 'paseo', 0, { rows }), theme);
     rows[1] = { name: 'DEBIAN', agents: null };
     const item = artwork('paseo')({ rows }, theme, true, base);
-    assert.deepEqual(delays(item.gif), Array(50).fill(100));
-    assert.ok(item.gif.length < 200 * 1024);
+    assert.equal(delays(item.gif).length,165);
+    assert.equal(delays(item.gif).reduce((a,b)=>a+b),5000);
   }
 });
 

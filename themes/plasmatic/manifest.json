@@ -1,0 +1,5 @@
+{
+  "id":"plasmatic", "name":"Plasmatic", "apiVersion":2, "version":"1.0.0",
+  "widget":"calendar", "style":"plasmatic",
+  "palette":["#fff8a5","#17158c","#ff526c","#60dcff","#41ea92"]
+}

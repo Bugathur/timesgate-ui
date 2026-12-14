@@ -10,7 +10,7 @@ const {check,local}=require('./common');
 function render(packet,preview) {
   return new Promise((resolve,reject)=>{
     const child=fork(path.join(__dirname,'theme-check.js'),[],{
-      execArgv:['--max-old-space-size=96'], timeout:30000, env:{LANG:'C.UTF-8'}
+      execArgv:['--max-old-space-size=256'], timeout:60000, env:{LANG:'C.UTF-8'}
     });
     child.once('error',reject);
     child.once('exit',()=>reject(Error('Theme rendering stopped or timed out')));
@@ -46,7 +46,7 @@ function registry(colors,canRemove,changed) {
   }
   if(fs.existsSync(file)) {
     for(const entry of JSON.parse(fs.readFileSync(file,'utf8'))) {
-      if(entry.packet.manifest.apiVersion===2){
+      if(entry.packet.manifest.apiVersion===2 && entry.packet.manifest.canvas!==true){
         check(/^[0-9a-f]{64}$/.test(entry.digest),'Invalid frame digest');
         entry.frames=fs.readFileSync(frameFile(entry.digest));
       }

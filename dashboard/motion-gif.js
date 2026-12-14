@@ -29,9 +29,7 @@ function indexPixels(palette) {
   };
 }
 
-// Local transfer budget, not a firmware frame limit. Long rotations can be
-// several minutes per page. Preserve their timing even if motion won't fit.
-const budget = 768 * 1024;
+const {framesFor,delay}=require('./timeline');
 function write(enc, frame, prev, palette, delay) {
   let left = 128,
     top = 128,
@@ -93,49 +91,29 @@ function* encode(slides, paint, milliseconds, period = 12000) {
     yield;
   }
   const sample = Buffer.concat(samples);
-  // Reduce temporal sampling only when the actual output exceeds the budget.
-  // Never stretch the artwork to fill a page, including in the low-rate modes.
-  const seconds = (slides.length * milliseconds) / 1000;
-  const rates = [10, 8, 5, 4, 2, 1, 0].filter((fps) => fps * seconds <= 1800);
-  let estimated = Infinity;
-  for (const fps of rates) {
-    if (fps > estimated && fps !== 8) continue;
-    const palette = quantize(sample, fps === 10 ? 127 : 63),
-      index = indexPixels(palette),
-      enc = GIFEncoder();
-    const frames = fps ? (milliseconds * fps) / 1000 : 1,
-      loop = fps ? (period * fps) / 1000 : 1;
-    let total = 0;
-    for (const slide of slides) {
-      let last = null;
-      // GIF has no nested loops. Cache encoded blocks for subsequent passes
-      // through the same page. Its first frame must always be self-contained.
-      const blocks = new Map();
-      for (let k = 0; k < frames; k++, total++) {
-        const step = total % loop;
-        if (k && blocks.has(step)) {
-          enc.stream.writeBytesView(blocks.get(step));
-        } else {
-          const current = index(pixels(slide, step / loop));
-          const offset = enc.bytesView().length;
-          const boundary = (i) => Math.round((milliseconds * i) / frames / 10) * 10;
-          write(enc, current, last, palette, boundary(k + 1) - boundary(k));
-          if (k && k + loop < frames) blocks.set(step, enc.bytesView().slice(offset));
-          last = current;
-        }
-        if (enc.bytesView().length > budget) break;
-        if (k % 6 === 5) yield;
+  const palette=quantize(sample,127),index=indexPixels(palette),enc=GIFEncoder();
+  const frames=framesFor(milliseconds),loop=framesFor(period);
+  let total=0;
+  for(const slide of slides){
+    let last=null;
+    // The first frame on each page is full. Cache only deltas; the 5s and
+    // 12s cycles repeat on whole seconds, including their delay pattern.
+    const blocks=new Map();
+    for(let k=0;k<frames;k++,total++){
+      const step=total%loop;
+      if(blocks.has(step))enc.stream.writeBytesView(blocks.get(step));
+      else{
+        const current=index(pixels(slide,step/loop));
+        const offset=enc.bytesView().length;
+        write(enc,current,last,palette,delay(total));
+        if(k && k+loop<frames)blocks.set(step,enc.bytesView().slice(offset));
+        last=current;
       }
-      if (enc.bytesView().length > budget) break;
-    }
-    if (enc.bytesView().length > budget) {
-      estimated = Math.max(1, Math.floor(((fps * (total + 1)) / (frames * slides.length)) * 1.3));
-    } else {
-      enc.finish();
-      return Buffer.from(enc.bytesView());
+      if(k%6===5)yield;
     }
   }
-  throw Error('Cannot encode GIF within transfer budget');
+  enc.finish();
+  return Buffer.from(enc.bytesView());
 }
 
 // Render only after the send cadence gate, before asking the clock to fetch the URL.

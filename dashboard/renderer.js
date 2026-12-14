@@ -11,6 +11,17 @@ const themes = {
   ...palettes, ...layouts.palettes, ...kinetic.palettes
 };
 
+const {fps}=require('./timeline');
+const v3 = {};
+if (typeof process!=='undefined' && process.env.TG_V3_PYTHON) {
+  const names=['Chronolith','Quarry','Radio Watch','Leviathan','Mirabelle','Synod','Light Loom','Woodcut','Quartz'];
+  const accents=['#44acff','#ff9329','#2ce9f5','#ff4433','#ffc658','#ffae24','#ff49b3','#e64427','#ae68ff'];
+  names.forEach((name,i)=>{
+    v3[name]=i;
+    themes[name]=[...themes.Midnight];
+    themes[name][4]=accents[i];
+  });
+}
 function drawTile(canvas, id, data, theme, phase, background = false) {
   const g = canvas.getContext('2d');
   if (Object.hasOwn(kinetic.palettes,theme)) { kinetic.draw(g,id,data,theme,0); return canvas; }
@@ -23,8 +34,8 @@ function drawTile(canvas, id, data, theme, phase, background = false) {
   const font = styles[theme]?.[0];
   const face = term || retro || font==='mono' ? 'DejaVu Sans Mono' : font==='serif' ? 'DejaVu Serif' : 'DejaVu Sans';
   const cyber = theme==='Cyberpunk', gothic = theme==='Warhammer Gothic', pocket = theme==='Game Pocket';
-  const dim = phase > 3;
-  const sweep = [0,1,2,3,4,3,2,1][phase];
+  const dim = phase >= 4;
+  const sweep = 4-Math.abs(4-phase);
   function box(x,y,w,h,c) {
     g.fillStyle = c;
     g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));
@@ -107,7 +118,7 @@ function drawTile(canvas, id, data, theme, phase, background = false) {
           if (retro && j === 0) {
             box(x,y+21,2,3,bg); box(x+7,y+21,2,3,bg);
             box(x+2,y+25,1,2,bg); box(x+6,y+25,1,2,bg);
-            box(x+(phase%2?2:5),y+31,2,3,bg);
+            box(x+3.5+1.5*Math.cos(phase*Math.PI),y+31,2,3,bg);
             continue;
           }
           if (!j) box(x,y+22+((phase+k)%6)*2,9,2,ink);
@@ -200,12 +211,13 @@ function motionFrame(canvas, id, data, theme, t) {
 }
 
 function timing(id, theme) {
+  if(Object.hasOwn(v3,theme))return {moving:true,period:5000,delay:1000/fps};
   const moving = motion.supports(theme);
   const phased = !moving && !Object.hasOwn(layouts.palettes, theme)
     && (id === 'paseo' || id === 'calendar');
   const delay = theme === 'Midnight' ? 360 : 180;
   const period = moving ? (Object.hasOwn(kinetic.palettes,theme) ? 5000 : 12000) : phased ? delay * 8 : 0;
-  return {moving, phased, delay, period};
+  return {moving, phased, delay:period?1000/fps:delay, period};
 }
 
 // Draw one frame at its position on the scene timeline, independently of GIF encoding.
@@ -215,7 +227,7 @@ function drawFrame(canvas, id, data, theme, elapsed) {
   g.save();
   try {
     if (moving) return motionFrame(canvas, id, data, theme, (elapsed % period) / period);
-    return drawTile(canvas, id, data, theme, period ? Math.floor(elapsed / delay) % 8 : 0);
+    return drawTile(canvas, id, data, theme, period ? (elapsed % period)*8/period : 0);
   } finally { g.restore(); }
 }
 const installed=new Set();
@@ -226,9 +238,11 @@ function syncPackages(packages) {
   }
   installed.clear();
   for(const pkg of packages) {
-    kinetic.register(pkg);
+    if(!pkg.digest||pkg.atlas)kinetic.register(pkg);
+    else kinetic.palettes[pkg.name]=pkg.palette;
     themes[pkg.name]=pkg.palette;
     installed.add(pkg.name);
   }
 }
-module.exports = {syncPackages,themes, timing, drawTile, drawFrame, motionFrame};
+function attachAtlas(pkg){if(installed.has(pkg.name))kinetic.register(pkg)}
+module.exports = {v3,syncPackages,attachAtlas,themes, timing, drawTile, drawFrame, motionFrame};

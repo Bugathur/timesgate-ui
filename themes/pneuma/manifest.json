@@ -1,0 +1,5 @@
+{
+  "id":"pneuma", "name":"Pneuma", "apiVersion":2, "version":"1.0.0",
+  "widget":"calendar", "style":"pneuma",
+  "palette":["#05080e","#534655","#ffe7c0","#23ffad","#ff5955"]
+}

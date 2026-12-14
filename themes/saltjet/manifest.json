@@ -1,0 +1,5 @@
+{
+  "id":"saltjet", "name":"Saltjet", "apiVersion":2, "version":"1.0.0",
+  "widget":"calendar", "style":"saltjet",
+  "palette":["#100837","#ff218b","#ff983e","#fff695","#41faff"]
+}

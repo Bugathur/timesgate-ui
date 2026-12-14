@@ -32,7 +32,7 @@ test('browser renderer matches server pixels for every theme and widget, using t
     for (const id of widgets) for (const name of names) {
       const data=samples[id].slides?.[0] || samples[id];
       const {moving,period,delay}=browser.timing(id,name);
-      const time=moving ? period*.375 : delay*5;
+      const time=moving ? period*.375 : period*5/8;
       browser.drawFrame(canvas,id,data,name,time);
       const reference=moving?motionFrame(createCanvas(128,128),id,data,name,.375):tile(id,data,name,period?5:0);
       assert.ok(pixels(canvas).equals(pixels(reference)),[id,name,mode].join(' '));
@@ -194,7 +194,7 @@ test('preview scheduler only paints visible canvases, reuses static frames and p
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/theme-preview.js'),'utf8'),context);
   const player=context.themePreviews({
-    timing:(id,name)=>({period:name==='static'?0:5000,moving:true}),
+    timing:(id,name)=>({period:name==='static'?0:5000,moving:true,delay:1000/33}),
     drawFrame:(canvas,id,data,name)=>painted.push(name)
   });
   const targets=['static','motion','hidden'].map(theme=>({dataset:{id:'paseo',theme},isConnected:true,
@@ -205,14 +205,14 @@ test('preview scheduler only paints visible canvases, reuses static frames and p
   player.setData({paseo:{rows:[{}]}});
   observer(targets.map((target,i)=>({target,isIntersecting:i<2})));
   draw();draw();draw();
-  assert.deepEqual(painted,['static','motion','motion']);
+  assert.deepEqual(painted,['static','motion','motion','motion']);
   observer([{target:targets[1],isIntersecting:false}]);
   draw();draw();
-  assert.equal(painted.length,3);
+  assert.equal(painted.length,4);
   player.pause(true);
   observer([{target:targets[1],isIntersecting:true}]);
   draw();draw();
-  assert.equal(painted.length,3);
+  assert.equal(painted.length,4);
   player.run(false);
   assert.equal(frame,null);
 });

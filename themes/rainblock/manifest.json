@@ -1,0 +1,5 @@
+{
+  "id":"rainblock", "name":"Rainblock", "version":"1.0.0",
+  "apiVersion":2, "style":"rainblock", "widget":"paseo",
+  "palette":["#090822","#ff318f","#37eaff","#ffcf53","#ac78ff"]
+}

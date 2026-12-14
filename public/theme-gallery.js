@@ -11,16 +11,25 @@
   let events, packageRevision, fontLoad;
   async function loadHybrid(packages,signal){
     const hybrids=packages.filter(p=>p.digest);
-    if(!hybrids.length)return;
     fontLoad ||= Promise.all(TGRenderer.fonts.map(async ({family,src,weight,range})=>{
       const face=new FontFace(family,'url(data:font/woff2;base64,'+src+')',{weight,unicodeRange:range});
       document.fonts.add(await face.load());
     })).catch(e=>{fontLoad=null;throw e;});
-    await Promise.all([fontLoad,...hybrids.map(async p=>{
-      const result=await fetch('/api/themes/frames/'+p.digest,{signal});
-      if(!result.ok)throw Error('Ошибка загрузки кадров '+p.name);
-      p.atlas=new Uint8Array(await result.arrayBuffer());
-    })]);
+    await fontLoad;
+    if(signal.aborted)return;
+    const pending=new Map(hybrids.map(p=>[p.name,p]));
+    TGRenderer.ensureAtlas=(name,wake)=>{
+      const p=pending.get(name);
+      if(!p)return true;
+      if(!p.loading)p.loading=fetch('/api/themes/frames/'+p.digest,{signal}).then(async result=>{
+        if(!result.ok)throw Error('Ошибка загрузки кадров '+p.name);
+        const atlas=new Uint8Array(await result.arrayBuffer());
+        if(signal.aborted)return;
+        TGRenderer.attachAtlas({...p,atlas});
+        pending.delete(name);wake();
+      }).catch(e=>{if(!signal.aborted)message(e.message)});
+      return false;
+    };
   }
   let widgets, colors, prefs, player, visible=false, pending=false, loadId=0;
   let state=TG.state || {}, controller, refresh, renderer, current, focusId, filtered=[], activeKey;
@@ -111,7 +120,8 @@
       const auto=get('scenario').value==='auto';
       let index=0;
       function demo() {
-        player.setData(themeDemo(auto?['active','idle','error'][index++%3]:get('scenario').value));
+        const scenario=auto?['active','idle','error'][index++%3]:get('scenario').value;
+        player.setData(themeDemo(scenario),scenario);
         if (auto && !view.paused) refresh=setTimeout(demo,8000);
       }
       demo();

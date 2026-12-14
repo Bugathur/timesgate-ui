@@ -36,7 +36,7 @@ function backdrop(theme,box,phase) {
         box(89+i,i,39-i,1,'#ffec12'); box(0,127-i,25-i,1,'#ff32be');
         box(82+i,i,3,1,'#18eaff'); box(30-i,127-i,3,1,'#18eaff');
       }
-      for(let j=0;j<7;j++) box(125,27+j*12,3,7,j===phase?'#ffee00':'#70225c');
+      for(let j=0;j<7;j++) box(125,27+j*12,3,7,j===Math.floor(phase)?'#ffee00':'#70225c');
       box(0,0,2,70,'#19faff'); box(0,74,2,10,'#19faff');
       break;
     case 'Warhammer Gothic':

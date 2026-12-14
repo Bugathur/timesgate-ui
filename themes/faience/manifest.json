@@ -1,0 +1,15 @@
+{
+  "id": "faience",
+  "name": "Faience",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "host-resources",
+  "palette": [
+    "#fdf7e4",
+    "#122483",
+    "#2f77b6",
+    "#deb050",
+    "#b53422"
+  ],
+  "style": "faience"
+}

@@ -15,7 +15,7 @@ const dir=process.env.TG_THEME_DIR=fs.mkdtempSync(path.join(os.tmpdir(),'tg-shad
 test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
 const manifest={...require('../themes/fjord/manifest.json'),id:'ice-test',name:'Ice Test'};
 const bytes=Buffer.alloc(byteLength);
-for(let f=0;f<250;f++)bytes[f*17152]=f;
+for(let f=0;f<byteLength/17152;f++)bytes[f*17152]=f;
 const packet={manifest,source:bytes.toString('base64')};
 
 test('hybrid validates fixed-size pixels and built-in type styles',()=>{
@@ -42,8 +42,8 @@ test('hybrid states, static frames, browser bundle and all five widgets',()=>{
     return a.getContext('2d').getImageData(64,54,1,1).data[0];
   }
   assert.equal(pixel('idle',0),0);
-  assert.equal(pixel('idle',100),1);
-  assert.equal(pixel('error',5000),200);
+  assert.equal(pixel('idle',100),3);
+  assert.equal(pixel('error',5000),660%256);
   syncPackages([]);
 });
 test('custom hybrid UI preserves atlas, draws selected widgets and rejects unsafe code',()=>{
@@ -57,7 +57,7 @@ test('custom hybrid UI preserves atlas, draws selected widgets and rejects unsaf
     const c=createCanvas(128,128),g=c.getContext('2d');
     renderer.drawFrame(c,'calendar',{minutes:1008},pkg.name,100);
     assert.deepEqual([...g.getImageData(1,1,1,1).data],[0,255,0,255]);
-    assert.equal(g.getImageData(64,64,1,1).data[0],1);
+    assert.equal(g.getImageData(64,64,1,1).data[0],3);
     renderer.drawFrame(c,'uptime',demo('active').uptime,pkg.name,100);
     const expected=createCanvas(128,128);
     renderer.syncPackages([prepare(packet)]);

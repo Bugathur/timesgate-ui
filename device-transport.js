@@ -181,7 +181,8 @@ async function send(ip, hardware, payload, token, valid = () => true, mode) {
         }
         if (mode === probe && q.owner?.deviceId && reply.DeviceId && String(q.owner.deviceId) !== String(reply.DeviceId)) throw Error('Device ID mismatch');
         if (transfer) {
-          const timeout = setTimeout(() => transfer.finish(false), 15000);
+          // A full 45-second 33 FPS rotation can take longer than 15s over Wi-Fi.
+          const timeout = setTimeout(() => transfer.finish(false), Number(process.env.TG_GIF_TIMEOUT_MS) || 60000);
           const ok = await transfer.done;
           clearTimeout(timeout);
           delete q.transfer;

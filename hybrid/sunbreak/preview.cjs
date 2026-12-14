@@ -4,6 +4,7 @@ const {GIFEncoder,quantize,applyPalette}=require('gifenc');
 const {bake}=require('../bake.cjs');
 const {player}=require('../player');
 const {lazyGif}=require('../../dashboard/motion-gif');
+const {cycleFrames,delay}=require('../../dashboard/timeline');
 const demo=require('../../public/theme-demo');
 const out=fs.mkdtempSync('/tmp/sunbreak-');
 async function main(){
@@ -31,16 +32,16 @@ async function main(){
  for(const [name,set] of [['five',regular],['alert',trouble],['cats',null]]){
   const w=set?656:520,h=set?128:256;
   const strip=createCanvas(w,h),g=strip.getContext('2d'),enc=GIFEncoder();g.imageSmoothingEnabled=false;
-  for(let f=0;f<50;f++){
+  for(let f=0;f<cycleFrames;f++){
    g.fillStyle='#061727';g.fillRect(0,0,w,h);
    (set?ids:['paseo','paseo']).forEach((id,i)=>{
     const data=set?set[id]:i?critical:mixed;
-    draw(tile,id,data.slides?.[0]||data,f/50);
+    draw(tile,id,data.slides?.[0]||data,f/cycleFrames);
     g.drawImage(tile,(h+h/32)*i,0,h,h);
    });
    if(f===0||f===18)strip.savePng(path.join(out,name+f+'.png'));
    const data=g.getImageData(0,0,w,h).data,palette=quantize(data,256);
-   enc.writeFrame(applyPalette(data,palette),w,h,{palette,delay:100,repeat:0});
+   enc.writeFrame(applyPalette(data,palette),w,h,{palette,delay:delay(f),repeat:0});
   }
   enc.finish();fs.writeFileSync(path.join(out,name+'.gif'),enc.bytes());
  }

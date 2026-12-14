@@ -20,8 +20,7 @@ function themePreviews(renderer) {
     }
     wake();
   });
-  let data={}, revision=0, paused=false, running=false, raf, timer, start=performance.now(), elapsed=0;
-  let modal=false;
+  let scenario, data={}, revision=0, paused=false, running=false, raf, timer, start=performance.now(), elapsed=0;
   function clear() {
     observer.disconnect();
     observer.takeRecords();
@@ -33,7 +32,6 @@ function themePreviews(renderer) {
   }
   function observe(root) {
     clear();
-    modal=root.matches('dialog');
     for (const canvas of root.querySelectorAll('canvas')) observer.observe(canvas);
   }
   function wake() {
@@ -50,18 +48,29 @@ function themePreviews(renderer) {
     const completed=[];
     for (const canvas of visible) {
       const {id,theme}=canvas.dataset;
+      if(renderer.ensureAtlas && !renderer.ensureAtlas(theme,wake))continue;
       const sample=data[id];
+      if (Object.hasOwn(renderer.v3 || {},theme)) {
+        if (sample && frames.get(canvas)?.revision!==revision) {
+          canvas.width=128;
+          const url='/api/'+id+'/preview.gif?theme='+encodeURIComponent(theme)+
+            (scenario?'&v3demo='+scenario:'&rev='+revision);
+          canvas.style.background='center / contain no-repeat url("'+url+'")';
+          frames.set(canvas,{revision});
+        }
+        continue;
+      }
       const duration=(sample?.seconds || 0)*1000;
       const page=duration ? Math.floor(elapsed/duration)%sample.slides.length : 0;
       const slide=sample?.rows?.length===0 ? null : sample?.slides?.[page] || sample;
       const scene=renderer.timing(id,theme);
       const time=duration ? elapsed%duration : elapsed;
-      const frame=slide && scene.period ? Math.floor(time/(scene.moving ? 100 : scene.delay)) : 0;
+      const frame=slide && scene.period ? Math.floor(time/scene.delay) : 0;
       const key=[revision,page,frame].join('/');
       animated ||= !!(slide && (scene.period || duration));
       const old=frames.get(canvas);
       if (paused && old?.revision===revision) continue;
-      if (old?.key===key || (old?.revision===revision && old.page===page && now-old.at<95)) continue;
+      if (old?.key===key) continue;
       if (performance.now()>deadline) { more=true; break; }
       if (!canvas.width) canvas.width=128;
       const g=canvas.getContext('2d');
@@ -76,13 +85,13 @@ function themePreviews(renderer) {
       completed.push(canvas);
     }
     for (const canvas of completed) { visible.delete(canvas); visible.add(canvas); }
-    if (more) wake();
-    else if (!paused && animated) timer=setTimeout(wake,modal?80:90);
+    if (more || (!paused && animated)) wake();
   }
   document.addEventListener('visibilitychange',wake);
   return {
     observe, clear,
-    setData(value) {
+    setData(value,demo) {
+      scenario=demo;
       if (JSON.stringify(value)===JSON.stringify(data)) return;
       data=value;
       revision++;

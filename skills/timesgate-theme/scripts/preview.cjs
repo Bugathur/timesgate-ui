@@ -57,7 +57,7 @@ const width=128*ids.length;
 const strip=createCanvas(width,128).getContext('2d');
 const tile=createCanvas(128,128);
 const period=Math.max(...ids.map(id=>timing(id,theme).period),100);
-const count=Math.ceil(period/100);
+const count=Math.ceil(period*fromProject('./dashboard/timeline').fps/1000);
 const enc=GIFEncoder();
 for (let frame=0;frame<count;frame++) {
   for (const [i,id] of ids.entries()) {

@@ -148,7 +148,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method==='POST' || req.method==='PATCH') {
         if (!req.headers['content-type']?.startsWith('application/json')) return sendJson(res,415,{error:'Ожидается JSON'});
-        try { ctx.body=JSON.parse((await readBody(req,ctx.path==='/install'?6*1024*1024:management?65536:MAX_BODY)).toString()); }
+        try { ctx.body=JSON.parse((await readBody(req,ctx.path==='/install'?4*Math.ceil(require('./hybrid/player').byteLength/3)+65536:management?65536:MAX_BODY)).toString()); }
         catch { return sendJson(res,400,{error:'Некорректный JSON'}); }
       }
       res.setHeader('Cache-Control','no-store');

@@ -265,12 +265,19 @@ module.exports = function dashboard(tg) {
         if (!tg.isLive()) await refresh();
         return {...rotationInfo(ctx.unit),key:picture(theme).key,globalTheme:shared.theme,dailyTheme:shared.dailyTheme,themeEdge:shared.themeEdge};
       },
-      'GET /preview.gif': ctx => {
+      'GET /preview.gif': async ctx => {
         const version = ctx.query.get('v');
         const theme = ctx.query.get('theme');
         if (theme) check(Object.hasOwn(themes,theme), 'Неизвестная тема');
         if (!version && !tg.isLive()) refresh();
-        const { gif } = (version && paint.find(version)) || picture(theme);
+        const demo=ctx.query.get('v3demo');
+        let item;
+        if(demo && theme && Object.hasOwn(require('./renderer').v3,theme)){
+          local(ctx);
+          check(['active','idle','error'].includes(demo),'Unknown preview');
+          item=paint(require('../public/theme-demo')(demo)[id],theme,true,'preview');
+        }else item=(version && paint.find(version)) || picture(theme);
+        const gif=item.prepare ? await item.prepare() : item.gif;
         ctx.res.writeHead(200, { 'Content-Type':'image/gif', 'Content-Length':gif.length, 'Cache-Control':'no-store' });
         ctx.res.end(gif);
       },

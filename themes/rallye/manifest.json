@@ -1,0 +1,15 @@
+{
+  "id": "rallye",
+  "name": "Rallye",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "github-activity",
+  "palette": [
+    "#002557",
+    "#fffbd4",
+    "#ff5032",
+    "#b4fc32",
+    "#ffdf30"
+  ],
+  "style": "rallye"
+}

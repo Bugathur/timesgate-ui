@@ -1,0 +1,15 @@
+{
+  "id": "sutra",
+  "name": "Sutra",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "calendar",
+  "palette": [
+    "#f6e8cb",
+    "#171b20",
+    "#cf3324",
+    "#536a55",
+    "#ffdf30"
+  ],
+  "style": "sutra"
+}

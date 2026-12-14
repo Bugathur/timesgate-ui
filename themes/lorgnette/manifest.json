@@ -1,0 +1,15 @@
+{
+  "id": "lorgnette",
+  "name": "Lorgnette",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "github-activity",
+  "palette": [
+    "#130a29",
+    "#8764ff",
+    "#49fff6",
+    "#ffea8d",
+    "#ff386a"
+  ],
+  "style": "lorgnette"
+}

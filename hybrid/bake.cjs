@@ -4,6 +4,7 @@ const path=require('node:path');
 const {quantize,applyPalette}=require('gifenc');
 const {createCanvas,loadImage}=require('@napi-rs/canvas');
 const {states}=require('./player');
+const {cycleFrames}=require('../dashboard/timeline');
 const read=f=>fs.readFileSync(path.join(__dirname,f),'utf8');
 
 async function bake(dir,manifest){
@@ -13,7 +14,7 @@ async function bake(dir,manifest){
   if(!Array.isArray(layers)||layers.length>8)throw Error('Invalid layers');
   const images=[];
   for(const {file,frames=1,x=0,y=0,drift=0} of layers){
-    if(!/^[a-z0-9_-]+\.png$/.test(file)||![frames,x,y,drift].every(Number.isInteger)||frames<1||frames>50)
+    if(!/^[a-z0-9_-]+\.png$/.test(file)||![frames,x,y,drift].every(Number.isInteger)||frames<1||frames>cycleFrames)
       throw Error('Invalid PNG layer');
     const data=fs.readFileSync(path.join(dir,file));
     if(data.toString('hex',0,8)!=='89504e470d0a1a0a'||data.readUInt32BE(16)>128*frames||data.readUInt32BE(20)>128)
@@ -40,8 +41,8 @@ async function bake(dir,manifest){
     },read('common.glsl')+'\n'+source);
     const ctx=createCanvas(128,128).getContext('2d');
     const chunks=[];
-    for(const state of states)for(let f=0;f<50;f++){
-      const t=f/50;
+    for(const state of states)for(let f=0;f<cycleFrames;f++){
+      const t=f/cycleFrames;
       let rgba=new Uint8ClampedArray(Buffer.from(await page.evaluate((t,s)=>window.sampleFrame(t,s),t,state),'base64'));
       if(images.length){
         const pixels=ctx.createImageData(128,128);

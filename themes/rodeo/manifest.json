@@ -1,0 +1,15 @@
+{
+  "id": "rodeo",
+  "name": "Rodeo",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "paseo",
+  "palette": [
+    "#30172b",
+    "#fff0b2",
+    "#ffad38",
+    "#ba442f",
+    "#844135"
+  ],
+  "style": "rodeo"
+}

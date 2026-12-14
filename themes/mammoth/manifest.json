@@ -1,0 +1,9 @@
+{
+  "id": "mammoth",
+  "name": "Mammoth",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "calendar",
+  "palette": ["#160f20", "#9e1938", "#ff5931", "#d79347", "#fff2bf"],
+  "style": "mammoth"
+}

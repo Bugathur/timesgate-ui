@@ -1,0 +1,5 @@
+{
+  "id":"cryodrift", "name":"Cryodrift", "apiVersion":2, "version":"1.0.0",
+  "widget":"calendar", "style":"cryodrift",
+  "palette":["#03122f","#097ebc","#62eaff","#ff761b","#efffff"]
+}

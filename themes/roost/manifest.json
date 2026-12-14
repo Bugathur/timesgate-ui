@@ -1,0 +1,15 @@
+{
+  "id": "roost",
+  "name": "Roost",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "paseo",
+  "palette": [
+    "#24132f",
+    "#fff0cd",
+    "#e1a335",
+    "#d33457",
+    "#73b4ac"
+  ],
+  "style": "roost"
+}

@@ -31,7 +31,7 @@ const widgets = ['uptime', 'paseo', 'calendar', 'host-resources', 'github-activi
 const {compile}=require('./theme-program');
 function register(pkg) {
   const {name,widget,layout,face,palette,tree}=pkg;
-  if(pkg.digest){
+  if(pkg.digest || pkg.canvas){
     scenes[name]={palette,widget,illustrated:true,hybrid:require('../hybrid/player').player(pkg)};
     if(tree)Object.assign(scenes[name],{full:pkg.full,run:compile(tree),face,style:pkg.style});
     palettes[name]=palette;

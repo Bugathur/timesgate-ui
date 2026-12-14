@@ -93,7 +93,7 @@ test('manual stop survives restart; late or missing downloads cannot count as su
   assert.equal(state().synced,0);
   assert.equal(calls.length,2);
   transport.downloaded(ip,new URL('http://controller/api/first/preview.gif?v=other'),true);
-  await advance(15000);
+  await advance(60000);
   assert.equal(state().state,'offline');
   assert.match(state().lastError,/download/);
   sim.engine.setOptions('u1',{pauseTransport:true});

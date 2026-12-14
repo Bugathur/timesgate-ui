@@ -24,7 +24,7 @@ test('server and gallery show untruncated hours for both countdowns',()=>{
     .filter(dir=>fs.existsSync(path.join(dir,'manifest.json')))
     .map(dir=>{
       const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json')));
-      return prepare(manifest.apiVersion===2?{manifest,source}:readPackage(dir));
+      return prepare(manifest.apiVersion===2?{manifest,source:manifest.canvas?'':source}:readPackage(dir));
     });
   const context={window:{},document:{createElement:()=>createCanvas(512,512)}};
   vm.runInNewContext(rendererScript(),context);

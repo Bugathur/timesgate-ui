@@ -1,0 +1,9 @@
+{
+  "id": "lunacircus",
+  "name": "Luna Circus",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "github-activity",
+  "palette": ["#101a46", "#214ba2", "#f13439", "#ffbd40", "#fff0c1"],
+  "style": "lunacircus"
+}

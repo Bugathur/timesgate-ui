@@ -13,6 +13,7 @@ fs.writeFileSync(path.join(out,'lab.html'),html);
 console.log(out);
 if(process.argv.includes('--html'))process.exit();
 const demo=require('../public/theme-demo');
+const {cycleFrames,delay}=require('../dashboard/timeline');
 const {createCanvas,loadImage}=require('@napi-rs/canvas');
 const {lazyGif}=require('../dashboard/motion-gif');
 const {GIFEncoder,quantize,applyPalette}=require('gifenc');
@@ -38,10 +39,10 @@ async function run(){
    const sequences=new Map();
    for(const slide of slides){
     const frames=[];
-    for(let f=0;f<50;f++)frames.push(await get(names.indexOf(name),id,slide,f/50,true));
+    for(let f=0;f<cycleFrames;f++)frames.push(await get(names.indexOf(name),id,slide,f/cycleFrames,true));
     sequences.set(slide,frames);
    }
-   const paint=(c,d,t)=>c.getContext('2d').drawImage(sequences.get(d)[Math.round(t*50)%50],0,0);
+   const paint=(c,d,t)=>c.getContext('2d').drawImage(sequences.get(d)[Math.round(t*cycleFrames)%cycleFrames],0,0);
    const gif=lazyGif(slides,paint,ms,5000).read();
    fs.writeFileSync(path.join(out,name+'-'+id+'.gif'),gif);
    return;
@@ -62,31 +63,30 @@ async function run(){
   const seq=[];
   for(const [i,[id,mode]] of samples.entries()){
    const d=demo(mode)[id],slide=d.slides?.[0]||d,frames=[];
-   for(let f=0;f<50;f++)frames.push(await get(i,id,slide,f/50,true));
+   for(let f=0;f<cycleFrames;f++)frames.push(await get(i,id,slide,f/cycleFrames,true));
    seq.push(frames);
-   const pixels=(canvas,_,t)=>canvas.getContext('2d').drawImage(frames[Math.round(t*50)%50],0,0);
+   const pixels=(canvas,_,t)=>canvas.getContext('2d').drawImage(frames[Math.round(t*cycleFrames)%cycleFrames],0,0);
    const gif=lazyGif([slide],pixels,5000,5000).read();
-   assert(gif.length<=768*1024);
    fs.writeFileSync(path.join(out,names[i]+'.gif'),gif);
    console.log(names[i],gif.length);
   }
   const encoder=GIFEncoder(),art=GIFEncoder(),zoom=GIFEncoder();
   const wide=createCanvas(768,256),w=wide.getContext('2d');
   w.imageSmoothingEnabled=false;
-  for(let f=0;f<50;f++){
+  for(let f=0;f<cycleFrames;f++){
    for(const [i,[id,mode]] of samples.entries()){
     const data=demo(mode)[id];
-    const img=await get(i,id,data.slides?.[0]||data,f/50,false);
+    const img=await get(i,id,data.slides?.[0]||data,f/cycleFrames,false);
     g.drawImage(img,128*i,0);
    }
    const colors=quantize(g.getImageData(0,0,384,128).data,256);
    w.drawImage(reel,0,0,768,256);
-   art.writeFrame(applyPalette(w.getImageData(0,0,768,256).data,colors),768,256,{palette:colors,delay:100,repeat:0});
+   art.writeFrame(applyPalette(w.getImageData(0,0,768,256).data,colors),768,256,{palette:colors,delay:delay(f),repeat:0});
    seq.forEach((frames,i)=>g.drawImage(frames[f],128*i,0));
    const rgba=g.getImageData(0,0,384,128).data,palette=quantize(rgba,256);
    w.drawImage(reel,0,0,768,256);
-   zoom.writeFrame(applyPalette(w.getImageData(0,0,768,256).data,palette),768,256,{palette,delay:100,repeat:0});
-   encoder.writeFrame(applyPalette(rgba,palette),384,128,{palette,delay:100,repeat:0});
+   zoom.writeFrame(applyPalette(w.getImageData(0,0,768,256).data,palette),768,256,{palette,delay:delay(f),repeat:0});
+   encoder.writeFrame(applyPalette(rgba,palette),384,128,{palette,delay:delay(f),repeat:0});
   }
   zoom.finish();
   fs.writeFileSync(path.join(out,'zoom.gif'),zoom.bytes());

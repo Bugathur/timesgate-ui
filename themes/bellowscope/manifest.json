@@ -1,0 +1,15 @@
+{
+  "id": "bellowscope",
+  "name": "Bellowscope",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "paseo",
+  "palette": [
+    "#57127e",
+    "#fff4ea",
+    "#ff3c67",
+    "#00ead6",
+    "#ffdf30"
+  ],
+  "style": "bellowscope"
+}

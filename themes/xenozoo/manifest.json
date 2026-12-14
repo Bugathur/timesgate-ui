@@ -1,0 +1,5 @@
+{
+  "id":"xenozoo", "name":"Xenozoo", "apiVersion":2, "version":"1.0.0",
+  "widget":"paseo", "style":"xenozoo",
+  "palette":["#271c31","#ec984d","#ffdf84","#60ccc1","#ce4236"]
+}

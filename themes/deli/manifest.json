@@ -1,0 +1,15 @@
+{
+  "id": "deli",
+  "name": "Deli",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "paseo",
+  "palette": [
+    "#301337",
+    "#fff4de",
+    "#ffaf24",
+    "#f74e4b",
+    "#59e392"
+  ],
+  "style": "deli"
+}

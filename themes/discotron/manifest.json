@@ -1,0 +1,5 @@
+{
+  "id":"discotron", "name":"Discotron", "apiVersion":2, "version":"1.0.0",
+  "widget":"paseo", "style":"discotron",
+  "palette":["#170934","#ff36ad","#38faff","#ffea42","#86ff65"]
+}

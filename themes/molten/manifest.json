@@ -1,0 +1,15 @@
+{
+  "id": "molten",
+  "name": "Molten",
+  "apiVersion": 2,
+  "version": "1.0.0",
+  "widget": "calendar",
+  "palette": [
+    "#0a0c11",
+    "#ff5d22",
+    "#b5d8ff",
+    "#ffffff",
+    "#8a8699"
+  ],
+  "style": "molten"
+}
