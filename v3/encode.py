@@ -24,7 +24,8 @@ def palette_for(rgb, colors=255):
     table = pal.getpalette()[:colors*3]
     table += [0] * (768-len(table))
     table[-3:] = table[:3]  # 255 is reserved for transparent delta pixels.
-    pal = Image.new("P", (1, 1))
+    # Pillow also takes the GIF logical screen dimensions from this palette image.
+    pal = Image.new("P", (SIZE, SIZE))
     pal.putpalette(table)
     return pal
 

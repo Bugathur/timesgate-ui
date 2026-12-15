@@ -2,10 +2,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const {attachment}=require('./pixel-upload');
 const { createCanvas, loadImage } = require('@napi-rs/canvas');
 const { GIFEncoder, quantize, applyPalette } = require('gifenc');
 const flatten = payload => Array.isArray(payload) ? payload.flatMap(flatten) : payload?.Command === 'Draw/CommandList' ? payload.CommandList.flatMap(flatten) : [payload];
 function targets(command) {
+  if(command[attachment])return command.LcdIndex.flatMap((on,i)=>on?[i]:[]);
   if (Array.isArray(command.LcdArray)) return command.LcdArray.flatMap((on,i) => on ? [i] : []);
   return Number.isInteger(command.LcdIndex) ? [command.LcdIndex] : [0,1,2,3,4];
 }
@@ -14,7 +16,10 @@ function createPreviewStore(root) {
     const result = {}, frames = new Map();
     for (const command of flatten(payload)) {
       const screens = targets(command);
-      if (command.Command === 'Draw/SendHttpGif' && command.PicData) for (const screen of screens) {
+      if(command[attachment]) for(const screen of screens) {
+        frames.set(screen,[{PicOffset:0,PicData:command[attachment].first.toString('base64')}]);
+      }
+      else if (command.Command === 'Draw/SendHttpGif' && command.PicData) for (const screen of screens) {
         if (!frames.has(screen)) frames.set(screen, []);
         frames.get(screen).push(command);
       }

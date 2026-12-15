@@ -11,9 +11,9 @@ const github = require('./github');
 const defaults = {
   uptime:{ interval:60, timeout:8, stale:90, slowMs:1500 },
   paseo:{},
-  'host-resources':{ rotation:15 },
+  'host-resources':{ rotation:process.env.TG_DASHBOARD_JPEG31==='1'?10:15 },
   calendar:{ zone:'Europe/Moscow', allDay:false, warn:15, critical:5 },
-  'github-activity':{ zone:'Europe/Moscow', rotation:20, scope:'all', owners:'', repos:'', by:'me', authors:'', merge:'author', full:false }
+  'github-activity':{ zone:'Europe/Moscow', rotation:process.env.TG_DASHBOARD_JPEG31==='1'?10:20, scope:'all', owners:'', repos:'', by:'me', authors:'', merge:'author', full:false }
 };
 const rotation = require('./rotation');
 const shared = { dailyTheme:false, randomScreens:false, themeMinutes:10, themeEdge:true, theme:'Midnight', ...read('dashboard', {}) };
@@ -209,9 +209,9 @@ module.exports = function dashboard(tg) {
     if (id==='calendar' && body.ics && busy) return busy.then(()=>busy).then(()=>info(unit));
     return info(unit);
   }
-  function snapshot() {
+  function snapshot(devicePages=false) {
     const base=resources.get(), now=Date.now();
-    const data = source.cycle && base ? source.cycle(now) : source.view(now);
+    const data = source.cycle && (base || devicePages) ? source.cycle(now) : source.view(now);
     return {base,data};
   }
   function picture(theme, {base,data}=snapshot()) {
@@ -231,13 +231,21 @@ module.exports = function dashboard(tg) {
       }
     }
     const {edgeColor,screenThemes,overrides}=rotationInfo(unit);
-    const sample=snapshot();
+    const sample=snapshot(slots?.some(s=>s.jpeg31));
     // Sample once even when the same widget owns several physical screens.
     const parts=[];
     let speed;
-    for (const {screen,previous} of slots || [{screen:0}]) {
+    for (const {screen,previous,jpeg31,pageIndex=0} of slots || [{screen:0}]) {
       const theme=(screenThemes || overrides[screen]) && sample.data.urgent && previous && Object.hasOwn(themes,previous)
         ? previous : overrides[screen] || screenThemes?.[screen] || settings.theme || shared.theme;
+      if(jpeg31){
+        const jpeg=require('./jpeg');
+        const slide=jpeg.page(sample.data,pageIndex);
+        const part=jpeg.renderJob(id,theme,slide,settings.animate,module.exports.packages.revision);
+        Object.assign(part.jobs[0],{screen,pageMs:slide.count>1?settings.rotation*1000:0});
+        parts.push(part);
+        continue;
+      }
       const result=picture(theme,sample).result;
       speed=result.speed;
       for(const part of result.parts) parts.push({...part,jobs:part.jobs.map(job=>({

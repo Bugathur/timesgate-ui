@@ -25,11 +25,14 @@ test('browser renderer matches server pixels for every theme and widget, using t
   vm.runInContext(rendererScript(),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/theme-demo.js'),'utf8'),context);
   const browser=context.window.TGRenderer;
-  assert.deepEqual(Object.keys(browser.themes),names);
+  // Python scenes have a separate preview endpoint, not a browser Canvas implementation.
+  assert.deepEqual(Object.keys(browser.v3),Object.keys(require('../dashboard/renderer').v3));
+  const canvasNames=names.filter(name=>!Object.hasOwn(browser.v3,name));
+  assert.deepEqual(Object.keys(browser.themes),canvasNames);
   const canvas=createCanvas(128,128);
   for (const mode of ['active','idle','error']) {
     const samples=context.themeDemo(mode);
-    for (const id of widgets) for (const name of names) {
+    for (const id of widgets) for (const name of canvasNames) {
       const data=samples[id].slides?.[0] || samples[id];
       const {moving,period,delay}=browser.timing(id,name);
       const time=moving ? period*.375 : period*5/8;

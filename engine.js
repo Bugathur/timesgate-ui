@@ -25,6 +25,7 @@ let monitoring = false;
 const SCREEN_CMD = /^(Draw\/|Device\/PlayGif$|Tools\/Set(Timer|StopWatch|ScoreBoard)$|Channel\/(Set5LcdChannelType|Set5LcdWholeClockId|SetClockSelectId|SetEqPosition)$)/;
 function fragmentedAnimation(p) { return p.Command === 'Draw/SendHttpGif' && p.PicNum > 1 || p.Command === 'Draw/CommandList' && p.CommandList.some(fragmentedAnimation); }
 function targetScreens(p) {
+  if(p[require('./pixel-upload').attachment])return require('./screen-previews').targets(p);
   if (Array.isArray(p.LcdArray)) return p.LcdArray.flatMap((on, i) => on ? [i] : []);
   if (Number.isInteger(p.LcdIndex)) return [p.LcdIndex];
   if (p.Command === 'Draw/CommandList') return [...new Set(p.CommandList.flatMap(targetScreens))];
@@ -76,7 +77,7 @@ class Unit {
     if (this.manualPause && this.ip) transport.pause(this.ip);
     // Not saved: counters, timers and what's on the screens right now.
     Object.defineProperty(this, 'rt', { enumerable: false, value: {
-      picId: null, picReset: null, sent: {}, screenThemes: {}, urgent: {}, overlay: null, running: null, pending: new Map(), generation: 0, lastSent: {}, lastRendered: {}, renderTimers: new Map(), deferred: new Map(), edgeTimer: null,
+      pages: {}, picId: null, picReset: null, sent: {}, screenThemes: {}, urgent: {}, overlay: null, running: null, pending: new Map(), generation: 0, lastSent: {}, lastRendered: {}, renderTimers: new Map(), deferred: new Map(), edgeTimer: null,
       tmEnd: null, tmRepeat: null, tmShown: false, showTimer: null, showBusy: false, showBeat: 0,
     } });
   }
@@ -232,6 +233,21 @@ class Unit {
   // Upload per-screen frame loops. jobs: [{ screen, frames: [canvas], x?, speed? }] (a job's own speed
   // overrides the shared one). One lane operation holds all frames until completion or cancellation.
   async sendScreens(jobs, speed, valid = () => true) {
+    if(this.hardware===402 && jobs.some(j=>j.jpeg)){
+      for(const j of jobs.filter(j=>j.jpeg)){
+        if(!valid())return false;
+        const clip=await j.jpeg();
+        if(!valid())return false;
+        if(clip.still){
+          if(!await this.sendScreens([{screen:j.screen,frames:[clip.still]}],100,valid))return false;
+        }else{
+          const command=require('./pixel-upload').pixelCommand(this.deviceId,j.screen,clip);
+          if((await this.send(command,false,valid)).cancelled)return false;
+        }
+      }
+      jobs=jobs.filter(j=>!j.jpeg);
+      if(!jobs.length)return true;
+    }
     if (this.hardware === 402 && jobs.some(j => j.gifUrl)) {
       for (const j of jobs.filter(j => j.gifUrl)) {
         if (j.prepare) await j.prepare();
@@ -289,8 +305,17 @@ class Unit {
         const generation = rt.generation;
         const valid = () => rt.generation === generation && this.assignments.includes(id) && (this.screenOn || job.once);
         try {
-          const slots = this.assignments.flatMap((owner,screen) =>
-            owner===id && selected(screen) ? [{screen, previous:rt.screenThemes[screen]}] : []);
+          const jpeg31=this.hardware===402 && !!this.deviceId && process.env.TG_DASHBOARD_JPEG31==='1';
+          const slots = this.assignments.flatMap((owner,screen) => {
+            if(owner!==id || !selected(screen))return [];
+            const slot={screen,previous:rt.screenThemes[screen]};
+            if(jpeg31){
+              const page=rt.pages[screen];
+              slot.jpeg31=true;
+              slot.pageIndex=page?.id===id?page.next:0;
+            }
+            return [slot];
+          });
           const { speed, parts, edgeColor } = await host.render(id, this.id, slots);
           rt.lastRendered[id] = Date.now();
           // A one-tile plugin can occupy any slot; fixed multi-screen layouts retain their indices.
@@ -317,20 +342,36 @@ class Unit {
             if (until>=-1000 && until<changed[0].cycleMs) continue;
           }
           // Let each resource page play before replacing the entire loop.
-          const minimum = Math.max(this.timings[id]?.sendEveryMs || 10000, ...changed.map(j=>j.cycleMs || 0));
+          const minimum = Math.max(this.timings[id]?.sendEveryMs || 10000, ...changed.map(j=>j.cycleMs || j.pageMs || 0));
           const sendWait = (rt.lastSent[id] || 0) + minimum - Date.now();
           if (changed.length && !job.once && sendWait > 0) {
             const key = 'send:' + id;
             if (!rt.deferred.has(key)) rt.deferred.set(key, setTimeout(() => { rt.deferred.delete(key); this.update(id); }, sendWait));
             continue;
           }
-          if (changed.length && await this.sendScreens(changed, speed, valid) && valid()) {
+          const themes = changed.filter(j => j.theme && j.theme !== rt.screenThemes[j.screen])
+            .map(j => ({screen:j.screen,from:rt.screenThemes[j.screen],to:j.theme}));
+          const transition = themes.length && !job.once && require('./device-log').begin(this.ip,'theme',{plugin:id,themes});
+          let delivered = false;
+          try { delivered = changed.length && await this.sendScreens(changed, speed, valid) && valid(); }
+          finally { if (transition) transition({delivered}); }
+          if (delivered) {
             changed.forEach(j => {
               rt.sent[j.screen] = j.key;
+              if(j.jpeg)rt.pages[j.screen]={id,next:(j.pageIndex+1)%j.pageCount};
               (rt.delivered ||= {})[j.screen] = Date.now();
               if (j.theme) rt.screenThemes[j.screen]=j.theme;
             });
             rt.lastSent[id] = Date.now();
+            const pageKey='page:'+id;
+            clearTimeout(rt.deferred.get(pageKey));
+            rt.deferred.delete(pageKey);
+            if(changed.some(j=>j.pageMs && this.automatic[j.screen])){
+              rt.deferred.set(pageKey,setTimeout(()=>{
+                rt.deferred.delete(pageKey);
+                this.update(id);
+              },minimum).unref());
+            }
           }
           if (edgeColor !== undefined && valid()) edge = { color:edgeColor, valid, revision:rt.lightRevision };
         } catch (e) {
@@ -375,7 +416,10 @@ class Unit {
       }
     }
     for (const screen of screens) {
-      if (this.assignments[screen] !== id) delete this.rt.screenThemes[screen];
+      if (this.assignments[screen] !== id) {
+        delete this.rt.screenThemes[screen];
+        delete this.rt.pages[screen];
+      }
       this.assignments[screen] = id || null;
       this.automatic[screen] = !!id && automatic;
       this.screenContent[screen] = id ? { type: 'plugin', plugin: id } : { type: 'unchanged' };
