@@ -139,6 +139,6 @@ function registry(colors,canRemove,changed) {
       return {ok:true,id:pkg.id,name:pkg.name};
     } finally { busy=false; }
   }
-  return {request,catalog};
+  return {request,catalog,get revision(){return revision;}};
 }
 module.exports={registry};

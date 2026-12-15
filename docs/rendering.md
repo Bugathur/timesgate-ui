@@ -30,6 +30,17 @@ bash scripts/render-lab.sh gpu env -u TG_DEVICE_ENABLED -u TG_V3_PYTHON npm test
 
 ## Реализация
 
+На сервере с GTX 1060 локальный `compose.override.yaml` расширяет `app` из
+`compose.gpu.yaml`. Обычный `docker compose up -d --build` здесь выбирает GPU.
+Явный `docker compose -f compose.yaml up -d --build` выбирает базовую сборку.
+
+Для экранов HW402 с `TG_DASHBOARD_JPEG31=1` шейдеры Outrun, Matrix Rain
+и Bellows (только Host Resources с метриками) возвращают полные RGBA-кадры
+порциями до 32 через `renderer/worker.js`. `dashboard/jpeg.js` кодирует их
+в JPEG на CPU. Другие JPEG-сцены рисуются на CPU: стадия индексации палитры
+нужна только GIF. В `renderer.last` поле `format` различает задания `JPEG31`
+и `GIF`; оно описывает последний вызов воркера, а не все текущие экраны.
+
 `TG_RENDER_BACKEND=cpu|gpu|auto`, `TG_RENDER_FALLBACK=cpu|off`,
 `TG_RENDER_TIMEOUT_MS=60000`. В режимах gpu/auto приложение пробует EGL при
 первой анимации. При ошибке и включённом fallback задача повторяется на CPU,

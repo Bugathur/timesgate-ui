@@ -25,9 +25,9 @@ function complete(worker,result){
       queue.unshift({job,resolve,reject,cpu:true});
     }else reject(Error(result.error));
   }else{
-    last={backend:result.backend,device:result.device,theme:job.theme,widget:job.id};
+    last={backend:result.backend,device:result.device,theme:job.theme,widget:job.id,format:job.rgbaCount?'JPEG31':'GIF'};
     console.log(JSON.stringify({event:'render',...last}));
-    resolve(result.gif);
+    resolve(result.rgba ?? result.gif);
     worker.unref();
     worker.channel?.unref();
   }
@@ -59,4 +59,10 @@ function submit(job){
   if(queue.length>=32)return Promise.reject(Error('Render queue full'));
   return new Promise((resolve,reject)=>{queue.push({job,resolve,reject});pump();});
 }
-module.exports={submit,status};
+function jpegFrames(id,theme,data,count){
+  if(!['gpu','auto'].includes(mode) || count<=1)return null;
+  if(theme!=='Matrix Rain' && theme!=='Outrun' &&
+      !(theme==='Bellows' && id==='host-resources' && data.metrics))return null;
+  return submit({id,theme,slides:[data],rgbaCount:count});
+}
+module.exports={submit,status,jpegFrames};

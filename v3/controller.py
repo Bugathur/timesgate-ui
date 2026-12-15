@@ -13,6 +13,8 @@ def render(job):
     clips=np.stack([[frame(job['world'],job['widget'],page,k/count) for k in range(count)] for page in pages])
     if job.get('still'):
         return clips[0,0].tobytes()
+    if job.get('rawFrames'):
+        return clips[0].tobytes()
     # Map each page independently onto one cached five-second cycle. Long
     # rotations need no duplicated RGB buffers, even for 600 second pages.
     samples=clips.reshape(-1,128,128,3)

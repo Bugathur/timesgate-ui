@@ -1,5 +1,7 @@
 // One bounded, fail-closed request lane per physical LAN address, shared by all units.
 const lanes = new Map();
+const journal = require('./device-log');
+const {attachment,multipart}=require('./pixel-upload');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 function individualCommands(payload) {
   if (Array.isArray(payload)) return payload.flatMap(individualCommands);
@@ -89,6 +91,7 @@ function offline(ip) {
   const delay = scale * retrySteps[Math.min(retrySteps.length - 1, q.stats.failures)];
   q.stats.failures++;
   q.nextRetryAt = Date.now() + delay;
+  journal.log(ip, q.stats.failures === 1 ? 'offline' : 'retry.failed', {offlineSince:q.stats.offlineSince, nextRetryAt:q.nextRetryAt});
   q.timer = setTimeout(() => connect(ip), delay).unref();
 }
 async function connect(ip) {
@@ -101,6 +104,7 @@ async function connect(ip) {
     const reply = await check(ip);
     if (epoch !== q.epoch || reply.cancelled) return;
     q.state = 'restoring';
+    journal.connected(ip);
     q.paused = false;
     await q.owner.restoreOutput();
     if (epoch !== q.epoch) return;
@@ -111,6 +115,7 @@ async function connect(ip) {
     }
     q.stats.failures = 0;
     q.state = 'online';
+    journal.log(ip,'online',{outageMs:q.stats.lastOutageMs});
     idle(ip);
   } catch (error) {
     if (epoch === q.epoch) {
@@ -157,7 +162,7 @@ async function send(ip, hardware, payload, token, valid = () => true, mode) {
     const gap = Math.max(q.owner ? 1000 : 0, Number.isFinite(configuredGap) && configuredGap >= 0 ? configuredGap : 1000);
     await sleep(Math.max(0, q.ended + gap - Date.now()));
     if (task.epoch !== q.epoch || !valid()) return { cancelled: true };
-    const started = Date.now();
+    let finish, httpMs, phase;
     const command = Array.isArray(payload) ? 'AnimationUpload' : payload.Command;
     try {
       const commands = hardware === 402 ? individualCommands(payload) : Array.isArray(payload) ? payload : [payload];
@@ -169,18 +174,28 @@ async function send(ip, hardware, payload, token, valid = () => true, mode) {
         const body = commands[i].LocalToken == null && token != null ? { ...commands[i], LocalToken: token } : commands[i];
         const requestStarted = Date.now();
         const transfer = expectDownload(q, body);
-        const response = await fetch(hardware === 402 ? `http://${ip}:9000/divoom_api` : `http://${ip}:80/post`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        phase = 'http';
+        httpMs = undefined;
+        const clip=body[attachment];
+        finish = journal.begin(ip,'command',{command:body.Command, screens:body.LcdArray ?? body.LcdIndex,
+          frame:body.PicOffset, frames:clip?.frames ?? body.PicNum, picId:body.PicID, pending:q.count,
+          jpegBytes:clip?.file.length,quality:clip?.quality,delayMs:clip?.delay,
+          probe:mode === probe, expectedGif:transfer?.path.split('?')[0]});
+        const response = await fetch(hardware === 402 ? `http://${ip}:9000/${clip?'upload':'divoom_api'}` : `http://${ip}:80/post`, {
+          method: 'POST', ...(clip?multipart(body):{headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)}),
           signal: AbortSignal.timeout(Number(process.env.TG_DEVICE_TIMEOUT_MS) || 10000),
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         reply = await response.json();
+        httpMs = Date.now()-requestStarted;
+        phase = 'reply';
         if (hardware === 402 ? reply.ReturnCode !== 0 || (reply.error_code !== undefined && reply.error_code !== 0) : reply.error_code != null && reply.error_code !== 0 && reply.error_code !== 'DeviceToken is err') {
           const code = reply.ReturnCode || reply.error_code;
           throw Object.assign(new Error(`Device rejected command: ${code}`), { rejected: code != null });
         }
         if (mode === probe && q.owner?.deviceId && reply.DeviceId && String(q.owner.deviceId) !== String(reply.DeviceId)) throw Error('Device ID mismatch');
         if (transfer) {
+          phase = 'download';
           // A full 45-second 33 FPS rotation can take longer than 15s over Wi-Fi.
           const timeout = setTimeout(() => transfer.finish(false), Number(process.env.TG_GIF_TIMEOUT_MS) || 60000);
           const ok = await transfer.done;
@@ -190,7 +205,8 @@ async function send(ip, hardware, payload, token, valid = () => true, mode) {
         }
         if (task.epoch !== q.epoch) return {cancelled:true};
         if (q.stats) q.stats.lastSuccessAt = Date.now();
-        console.log(JSON.stringify({ device: ip, command: body.Command, screens: body.LcdArray ?? body.LcdIndex, frame: body.PicOffset, frames: body.PicNum, ms: Date.now() - requestStarted, accepted: true }));
+        finish({accepted:true,httpMs});
+        finish = null;
       }
       idle(ip);
       return reply;
@@ -199,9 +215,11 @@ async function send(ip, hardware, payload, token, valid = () => true, mode) {
       if (q.stats) Object.assign(q.stats, { lastErrorAt:Date.now(), lastError:error.message, lastCommand:command });
       if (!error.rejected || mode === probe || !q.owner) offline(ip);
       else idle(ip);
-      console.error(JSON.stringify({ device: ip, command, ms: Date.now() - started, error: error.message, paused: q.paused }));
+      finish?.({accepted:false,phase,httpMs,error:error.message,code:error.cause?.code || error.code || error.name,
+        syscall:error.cause?.syscall, paused:q.paused});
+      finish = null;
       throw error;
-    } finally { delete q.transfer; q.ended = Date.now(); }
+    } finally { finish?.({cancelled:true,httpMs}); delete q.transfer; q.ended = Date.now(); }
   });
   task.promise = run.finally(() => { q.count--; });
   q.tail = task.promise.catch(() => {});

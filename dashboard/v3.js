@@ -60,4 +60,15 @@ function picture(world,id,data,animate,base,key){
   if(loop && id==='host-resources')job.cycleMs=speed*slides.length;
   return {key,prepare,result:{speed,parts:[{key,jobs:[job]}]}};
 }
-module.exports={picture};
+// Device rendering shares the bounded Python worker queue with GIF previews.
+async function rgbFrames(world,id,data,count){
+  const input=JSON.stringify({world,widget:widgets.indexOf(id),pages:pages(id,data),
+    animate:count>1,seconds:5,fps:count>1?count/5:1,rawFrames:true});
+  const bytes=await new Promise((resolve,reject)=>{
+    if(queue.length>=64)return reject(Error('Renderer queue full'));
+    queue.unshift({input,resolve,reject});pump();
+  });
+  if(bytes.length!==count*128*128*3)throw Error('Invalid V3 RGB frame size');
+  return bytes;
+}
+module.exports={picture,rgbFrames};

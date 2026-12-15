@@ -38,7 +38,12 @@ test('server and gallery show untruncated hours for both countdowns',()=>{
     for(const name of Object.keys(r.themes))for(const live of [false,true]){
       const canvas=createCanvas(128,128);
       text.length=0;
-      const data={...demo('idle').calendar,live,minutes:1008};
+        const data={...demo('idle').calendar,live,minutes:1008};
+        if(Object.hasOwn(r.v3,name)){
+          const [page]=require('../v3/data.cjs').pages('calendar',data);
+          assert.equal(page.duration,'16ч 48м');
+          continue;
+        }
       r.drawFrame(canvas,'calendar',data,name,1400);
       if(name==='Sampler'){
         // Digits are embroidered paths. Vary one field at a time, keeping

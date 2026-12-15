@@ -117,18 +117,16 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
     if (url.pathname === '/health' && req.method === 'GET') return sendJson(res, 200, { ok: true });
-    if (/^\/api\/[a-z-]+\/preview\.gif$/.test(url.pathname) && url.searchParams.has('v')) {
+    const preview = /^\/api\/[a-z-]+\/preview\.gif$/.test(url.pathname);
+    if (preview || url.pathname.startsWith('/uploads/')) {
       const device = engine.units().find(u => u.ip === req.socket.remoteAddress.replace(/^::ffff:/,''));
-      if (device) {
-        const started = Date.now(), initialBytes = req.socket.bytesWritten;
+      if (device && req.method === 'GET') require('./device-log').trackDownload(device,url,res);
+      if (device && preview && url.searchParams.has('v')) {
         // Use Node's progressive headers so finish can inspect the plugin's writeHead values.
         res.setHeader('Cache-Control','no-store');
         res.once('finish', () => {
-          const responseBytes = req.socket.bytesWritten - initialBytes;
           if (req.method === 'GET') require('./device-transport').downloaded(device.ip, url,
             res.statusCode === 200 && res.getHeader('Content-Type') === 'image/gif' && Number(res.getHeader('Content-Length')) > 0);
-          console.log(JSON.stringify({unit:device.id, downloaded:url.pathname,
-            status:res.statusCode, responseBytes, responseMs:Date.now()-started}));
         });
       }
     }
