@@ -40,7 +40,7 @@ function draw(g, id, data, theme, colors, t, layer) {
   else if (data.stale) text('!', 119, 10, 13, gold);
   return complete;
   function period() {
-    return data.week ? 'НЕДЕЛЯ' : 'СЕГОДНЯ';
+    return data.week ? '7 ДНЕЙ' : 'СЕГОДНЯ';
   }
   function stat(i, x, y, dy, c, size) {
     const e = data.entry,

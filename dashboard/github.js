@@ -4,7 +4,7 @@ const { check, number, request, read, day, time } = require('./common');
 function windows(nowMs = Date.now(), zone = 'Europe/Moscow', full = false) {
   const local = Date.parse(day(nowMs, zone) + 'T' + time(nowMs, zone) + ':00Z') + Math.floor(nowMs / 1000) % 60 * 1000;
   const midnight = Date.parse(day(nowMs, zone));
-  const week = midnight - ((new Date(midnight).getUTCDay() + 6) % 7) * 86400000;
+  const weekMs = 7 * 86400000;
   function utc(wall) {
     let ms = wall;
     for (let i = 0; i < 3; i++) {
@@ -17,8 +17,14 @@ function windows(nowMs = Date.now(), zone = 'Europe/Moscow', full = false) {
   }
   const stamp = ms => new Date(ms).toISOString().slice(0,19) + 'Z';
   const range = (start, end) => stamp(utc(start)) + '..' + stamp(end);
-  const previous = (start, days) => range(start - days * 86400000, full ? utc(start) - 1000 : utc(local - days * 86400000));
-  return { day: range(midnight, nowMs), week: range(week, nowMs), previousDay: previous(midnight, 1), previousWeek: previous(week, 7) };
+  // GitHub includes both endpoints. Count exactly 168 hours through the current second.
+  const week = end => stamp(end - weekMs + 1000) + '..' + stamp(end);
+  return {
+    day: range(midnight, nowMs),
+    previousDay: range(midnight - 86400000, full ? utc(midnight) - 1000 : utc(local - 86400000)),
+    week: week(nowMs),
+    previousWeek: week(nowMs - weekMs)
+  };
 }
 function configure(s, body) {
   if (body.removeToken) delete s.token;

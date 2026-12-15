@@ -54,14 +54,24 @@ test('collector shares requests, preserves unread only and separates missing dat
   assert.equal(shared.rows(now+20000)[0].status,'OFFLINE');
   assert.equal(editHosts(config,[{id:'node1',url:'https://new.test'}])[0].token,'');
 });
-test('day/week windows use local midnight and comparable period even across DST',()=>{
+test('GitHub uses local days and rolling 168-hour weeks across DST',()=>{
   const ranges=windows(Date.parse('2026-03-09T10:00:15Z'),'America/New_York');
   assert.equal(ranges.day,'2026-03-09T04:00:00Z..2026-03-09T10:00:15Z');
-  assert.equal(ranges.week,ranges.day);
+  assert.equal(ranges.week,'2026-03-02T10:00:16Z..2026-03-09T10:00:15Z');
   assert.equal(ranges.previousDay,'2026-03-08T05:00:00Z..2026-03-08T10:00:15Z');
-  assert.equal(ranges.previousWeek,'2026-03-02T05:00:00Z..2026-03-02T11:00:15Z');
+  assert.equal(ranges.previousWeek,'2026-02-23T10:00:16Z..2026-03-02T10:00:15Z');
   assert.equal(windows(Date.parse('2026-03-09T10:00:15Z'),'America/New_York',true).previousDay,
     '2026-03-08T05:00:00Z..2026-03-09T03:59:59Z');
+});
+test('GitHub weeks slide across local Monday midnight regardless of full-day comparison',()=>{
+  const monday=Date.parse('2026-12-14T00:00:00.500+03:00');
+  for(const full of [false,true]) {
+    const before=windows(monday-1000,'Europe/Moscow',full);
+    const after=windows(monday,'Europe/Moscow',full);
+    assert.equal(before.week,'2026-12-06T21:00:00Z..2026-12-13T20:59:59Z');
+    assert.equal(after.week,'2026-12-06T21:00:01Z..2026-12-13T21:00:00Z');
+    assert.equal(after.previousWeek,'2026-11-29T21:00:01Z..2026-12-06T21:00:00Z');
+  }
 });
 test('GitHub filters, totals and incomplete results',async()=>{
   const opts={scope:'owner',owners:'me acme',by:'me',merge:'merger',token:'secret'};
