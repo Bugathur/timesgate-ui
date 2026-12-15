@@ -172,7 +172,7 @@ function drawTile(canvas, id, data, theme, phase, background = false) {
     }
     if (data.stale) mark(118,10,gold,'!',true);
   } else if (id === 'github-activity') {
-    text(data.week?'НЕДЕЛЯ':'СЕГОДНЯ',6,16,13);
+    text(data.week?'7 ДНЕЙ':'СЕГОДНЯ',6,16,13);
     dots(2,+data.week);
     if(!data.entry) {
       centered('GitHub',64,21,violet);

@@ -60,3 +60,6 @@ gallery-sync.json
 # Per-installation notes and deployment prompts
 /docs/dashboard-plan.md
 /docs/install-*.txt
+/docs/traefik.y*ml
+/docs/acceptance.md
+/docs/ux-journeys.md

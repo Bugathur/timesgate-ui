@@ -220,7 +220,7 @@ function draw(g, id, data, theme, t, scene=scenes[theme]) {
   }
   function period(y) {
     if (artOnly) return;
-    tx(data.week ? 'НЕДЕЛЯ' : 'СЕГОДНЯ', 64, y, 12);
+    tx(data.week ? '7 ДНЕЙ' : 'СЕГОДНЯ', 64, y, 12);
     dot(110, y, 4, data.stale ? gold : mint);
   }
   // A question takes the pose even during a build. Independent counters keep
@@ -1057,7 +1057,7 @@ function draw(g, id, data, theme, t, scene=scenes[theme]) {
         }
       });
     } else {
-      label(data.week ? 'НЕДЕЛЯ' : 'СЕГОДНЯ', 0.44, 9, 12, ink, 0.8);
+      label(data.week ? '7 ДНЕЙ' : 'СЕГОДНЯ', 0.44, 9, 12, ink, 0.8);
       dot(left + 0.9 * width, top + 9, 4, data.stale || !data.entry ? gold : mint);
       if (!data.entry) {
         label(data.message || 'НЕТ ДАННЫХ', 0.5, height * 0.6, 12);

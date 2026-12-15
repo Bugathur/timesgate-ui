@@ -33,7 +33,7 @@ if (id === 'calendar') {
 
 Примеры в themes/fjord, themes/pelagia и themes/umbra. Каталог содержит manifest.json с apiVersion 2, id, name, version, widget, palette и style, а также scene.glsl. Три доступных оформления данных — fjord (Oswald), pelagia (Comfortaa), umbra (Exo 2). Стили используют локальные шрифты с кириллицей. Новый рисунок можно сочетать с любым из этих стилей.
 
-На хосте установщика нужны зависимости проекта, puppeteer-core 24 (доступен в родительском проекте) и Chrome. Можно задать CHROME. В контейнере часы обслуживает Canvas без браузера. Выполняйте только для доверенных локальных исходников.
+Для подготовки шейдеров на компьютере с Chrome выполните из корня репозитория `npm ci`, затем `npm install --no-save puppeteer-core@24`. Если Chrome установлен не в `/usr/bin/google-chrome`, укажите путь к исполняемому файлу в переменной `CHROME`. В контейнере часы обслуживает Canvas без браузера. Используйте только доверенные локальные исходники.
 
     npm run theme -- install themes/fjord
     npm run theme -- preview fjord calendar active /tmp/fjord-check.gif

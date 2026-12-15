@@ -23,3 +23,12 @@ secrets
 compose.override.y*ml
 docs/install-*.txt
 docs/dashboard-plan.md
+docs/traefik.y*ml
+docs/acceptance.md
+docs/ux-journeys.md
+**/*.local.yaml
+**/*.local.yml
+**/*.db
+**/*.sqlite
+screenshots
+docs/*.gif

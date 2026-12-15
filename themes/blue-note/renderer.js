@@ -48,11 +48,12 @@ if (id === 'uptime') {
 } else if (id === 'github-activity') {
   tx('GITHUB / PULSE',5,10,9,F,118);
   times(2,i=>{
-    const y=34+i*38, created=sample('slides',i,'entry','created')?sample('slides',i,'entry','created'):0, merged=sample('slides',i,'entry','merged')?sample('slides',i,'entry','merged'):0;
-    tx(i===0?'THIS WEEK':'LAST WEEK',5,y,8,W,70);
-    tx('OPEN',5,y+14,7,F,28); tx(created,34,y+14,16,C,24);
-    tx('MERGED',66,y+14,7,F,38); tx(merged,108,y+14,16,E,18);
-    rect(5,y+26,created*8+4,3,C); rect(66,y+26,merged*8+4,3,E);
+    const y=34+i*38, created=sample('entry',i?'previousCreated':'created'), merged=sample('entry',i?'previousMerged':'merged');
+    tx(sample('week')?(i?'PREV 7D':'LAST 7D'):(i?'YESTERDAY':'TODAY'),5,y,8,W,70);
+    tx('MADE',5,y+14,7,F,28); tx(created===null?'--':created,34,y+14,16,C,24);
+    tx('MERGED',66,y+14,7,F,38); tx(merged===null?'--':merged,108,y+14,16,E,18);
+    if(created!==null)rect(5,y+26,min(54,created*8+4),3,C);
+    if(merged!==null)rect(66,y+26,min(54,merged*8+4),3,E);
   });
 } else {
   translate(w/2,0); oval(0,0,r*.7,r*.7,C); dot(0,0,r*.35,B); oval(0,0,r*.12,r*.12,F);

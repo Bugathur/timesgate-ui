@@ -396,7 +396,7 @@ function draw(g, id, data, theme, phase = 0, background = false) {
     return;
   }
   if (id === 'github-activity') {
-    heading(data.week ? 'НЕДЕЛЯ' : 'СЕГОДНЯ');
+    heading(data.week ? '7 ДНЕЙ' : 'СЕГОДНЯ');
     stale();
     if (!data.entry) {
       label('GitHub', 64, 55, 20);

@@ -266,7 +266,7 @@ window.setupDashboardPlugin = function setupDashboardPlugin(id) {
       const by=field(groups,'by','Авторы',[['me','Я'],['all','Все авторы'],['users','По списку']],s.by);
       const authors=field(groups,'authors','Логины','text',s.authors,'user1, user2');
       field(groups,'merge','Кто влил PR',[['author','Любой · PR выбранных авторов'],['merger','Выбранные пользователи'],['all','Все PR']],s.merge);
-      field(groups,'full','Сравнивать с полным периодом','checkbox',s.full);
+      field(groups,'full','Сравнивать со всем вчерашним днём','checkbox',s.full);
       group.onchange=by.onchange=()=>{
         owners.parentElement.hidden=group.value!=='owner'; repos.parentElement.hidden=group.value!=='repo'; authors.parentElement.hidden=by.value!=='users';
       };

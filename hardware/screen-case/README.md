@@ -5,11 +5,7 @@ the TimesGate's Now Playing display. It can stand on a desk or shelf, leaning ba
 
 Outside size: **170 × 129 × 22 mm**.
 
-![The case from behind, with the two stand fins hooked into the keyholes](preview.png)
-
-In use beside the turntable (an Audio-Technica AT-LP120XUSB), standing on its fins and showing Now Playing:
-
-![The printed case on the cabinet beside the turntable, showing Billy Joel's My Life from Greatest Hits, side B, track 4](in-use.jpg)
+See the [original case photos and mounting diagrams](https://github.com/imapping/timesgate-controller/tree/main/hardware/screen-case).
 
 | File | Print | Notes |
 |---|---|---|
@@ -57,7 +53,6 @@ wood without marking it), and a plate with two hooks that fit the case's keyhole
 the hooks and let it drop into the slots, as with the fins. It leans the screen back 10°, with its
 bottom edge 20 mm above the board.
 
-![The mount on a board's top edge, with the case hanging on it](board-mount-preview.png)
 
 - It's made for an **18 mm** board. Set `board` in `board-mount.scad` for another thickness.
 - **A curved top edge** is fine: the clip grips the board's flat faces. Where the edge isn't level,

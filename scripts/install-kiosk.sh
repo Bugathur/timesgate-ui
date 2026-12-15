@@ -5,7 +5,7 @@
 #
 # Run it on the Pi as your normal user, after install-pi.sh:
 #
-#   curl -fsSL https://raw.githubusercontent.com/imapping/timesgate-controller/main/scripts/install-kiosk.sh | bash
+#   bash scripts/install-kiosk.sh
 #
 # Running it again updates the setup. To remove it:  ... | bash -s remove
 # Options (environment variables): PORT (default 8080), KIOSK_URL (default the Now Playing page).
