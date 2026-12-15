@@ -5,13 +5,13 @@
 # Run it on the Pi as your normal user (it uses sudo when needed), ideally over SSH from the
 # computer you'll set things up from, since that computer is then allowed to change setup and tokens:
 #
-#   curl -fsSL https://raw.githubusercontent.com/imapping/timesgate-controller/main/scripts/install-pi.sh | bash
+#   bash scripts/install-pi.sh
 #
 # Running it again updates to the latest version and keeps your settings (data/ and engine.json).
 # Options (environment variables): TIMESGATE_DIR (default ~/timesgate-controller), PORT (default 8080).
 set -euo pipefail
 
-REPO=https://github.com/imapping/timesgate-controller.git
+REPO=https://github.com/Bugathur/timesgate-ui.git
 DIR="${TIMESGATE_DIR:-$HOME/timesgate-controller}"
 PORT="${PORT:-8080}"
 ME="$(id -un)"

@@ -2,7 +2,7 @@
 
 This fork preserves [TimesGate Controller](https://github.com/imapping/timesgate-controller), its MIT licence, Node backend, plugin host and Skia Canvas rendering. No browser runtime is required.
 
-Run `scripts/compose-start.sh`. The script seeds missing built-in plugin directories into `runtime/plugins`; installed plugins and edits are preserved. To update a built-in, copy its directory explicitly after reviewing local changes. Persistent directories are `runtime/data` (including engine state), `runtime/plugins`, and `runtime/uploads`. Back up all three. Native dependencies are installed in the image. The container has a health check and restart policy.
+Run `sh scripts/compose-start.sh` from the repository root after setting up `.env`. The script copies missing built-in plugins into `runtime/plugins` and preserves installed plugins and edits. To update a built-in, copy its directory explicitly after reviewing local changes. Back up `runtime/data` (including engine state), `runtime/plugins`, `runtime/themes`, `runtime/uploads` and `.env` privately. Native dependencies are installed in the image. The container has a health check and restart policy.
 
 Set `.env` before starting:
 
