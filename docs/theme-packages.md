@@ -1,20 +1,20 @@
-# Горячая загрузка тем
+# Install and update theme packages
 
-Из корня timesgate-ui на хосте контроллера отправьте папку с manifest.json и renderer.js одной командой.
+From the repository root on the controller host, install a directory containing `manifest.json` and `renderer.js`:
 
 ```bash
 npm run theme -- install themes/my-theme
 ```
 
-Команда отправляет JSON `{manifest, source}` на `POST /api/themes/install`. Адрес задаёт TG_BIND_ADDRESS из окружения или .env, порт по умолчанию 47802. Сервер пробует отрисовать пять виджетов. При успехе он сохраняет тему, обновляет каталог и отвечает `{ok:true,id,name}`. Повторная загрузка обновляет тему с тем же id и именем. При ошибке отрисовки прежняя тема продолжает работать.
+The CLI posts `{manifest, source}` as JSON to `POST /api/themes/install`. It reads `TG_BIND_ADDRESS` from the environment or `.env`. The default port is 47802. The server renders all five widgets before saving the theme, updating the catalog and returning `{ok:true,id,name}`. Reinstall with the same ID and name to update a theme. If rendering fails, the previous version keeps working.
 
-## Формат v1
+## V1 format
 
-См. themes/parliament/manifest.json. Поля id и name постоянны. palette содержит пять цветов #rrggbb, второй задаёт подсветку. widget выбирает главный виджет. layout принимает default, columns для Paseo, scales для GitHub или snake для сайтов. face принимает Sans, Sans Mono или Serif. Кинетический цикл длится 5 секунд, частота задаётся в `dashboard/timeline.js` (33 FPS).
+See [Parliament's manifest](../themes/parliament/manifest.json). Keep `id` and `name` stable. `palette` contains five `#rrggbb` colors; the second controls edge lighting. `widget` selects the primary widget. Use `default` for `layout`, or `columns` for Paseo, `scales` for GitHub or `snake` for Uptime. `face` accepts `Sans`, `Sans Mono` or `Serif`. The kinetic cycle lasts five seconds at the rate set in `dashboard/timeline.js` (33 FPS).
 
-renderer.js содержит тело рисунка в ограниченном подмножестве JS. Acorn разбирает его в дерево. Оба рендерера используют один интерпретатор без eval. В обычном режиме общая раскладка отвечает за подписи, числа и статусы. Рисунок получает ширину w, половину высоты r, начало координат слева по центру, текущий цвет color, фазу q в радианах, интенсивность level и признак sleep. В отдельных специализированных раскладках общая сцена рисует виджет сама.
+`renderer.js` contains a drawing routine in a restricted JavaScript subset. Acorn parses it into a tree. Both renderers use the same interpreter without `eval`. The shared layout normally draws labels, values and statuses. The drawing receives width `w`, half-height `r`, a left-center origin, current `color`, phase `q` in radians, intensity `level` and a `sleep` flag. Some specialized layouts draw the entire widget themselves.
 
-Для самостоятельных композиций укажите в manifest.json массив full с нужными идентификаторами из uptime, paseo, calendar, host-resources, github-activity. На этих экранах начало координат в левом верхнем углу, w=128, r=64. Фон B уже залит. Нарисуйте все данные самостоятельно, включая ошибки и отсутствие данных. Пример фрагмента для чтения часов при наличии clock
+For custom compositions, add a `full` array to `manifest.json` containing the applicable IDs: `uptime`, `paseo`, `calendar`, `host-resources`, `github-activity`. These widgets use a top-left origin, `w=128` and `r=64`. The background is filled with `B`. Draw all data, including errors and missing values. For example:
 
 ```js
 if (id === 'calendar') {
@@ -23,31 +23,41 @@ if (id === 'calendar') {
 }
 ```
 
-- id указывает виджет, t меняется от 0 до 1 за цикл, pressure отражает общую активность. Доступны B, C, D, E, F из палитры и W, K, red, blue, gold, mint, grey.
-- sample('rows', i, 'agents', 0) читает скаляр текущего слайда. Для отсутствующего поля возвращается null. Формат данных показан в public/theme-demo.js. Страницы переключает контроллер.
-- Команды рисования включают rect(x,y,w,h,c), oval(x,y,rx,ry,c), dot(x,y,r,c), poly(c,x1,y1,x2,y2,x3,y3), path(c,width,x1,y1,x2,y2), tx(value,x,y,size,c,maxWidth), translate(dx,dy). Для poly и path можно добавлять пары координат. Цвет задаётся в HEX.
-- Разрешены const, if/else, тернарные выражения, числа, строки до 32 символов, true, false, null, операции + (числовая), -, *, /, %, !, <, >, ===, !== и функции sin, cos, min, max, abs, round, floor. Повторение через times(5, i => { ... }) с константой 1–64. Доступ к свойствам, произвольные функции, импорты и системные API отсутствуют.
-- Лимиты на вызов рисунка составляют 256 команд, 12000 операций дерева с развёрнутыми повторами и глубину 48. Исходник до 16384 символов.
+### Drawing API
 
-## Гибридные пакеты v2
+- `id` identifies the widget, `t` goes from 0 to 1 per cycle and `pressure` represents overall activity. Colors include palette entries `B`, `C`, `D`, `E`, `F` and `W`, `K`, `red`, `blue`, `gold`, `mint`, `grey`.
+- `sample('rows', i, 'agents', 0)` reads a scalar from the current page. Missing fields return `null`. See [demo data](../public/theme-demo.js) for the model. The controller switches pages.
+- Drawing commands include `rect(x,y,w,h,c)`, `oval(x,y,rx,ry,c)`, `dot(x,y,r,c)`, `poly(c,x1,y1,x2,y2,x3,y3)`, `path(c,width,x1,y1,x2,y2)`, `tx(value,x,y,size,c,maxWidth)` and `translate(dx,dy)`. Add coordinate pairs to `poly` and `path` as needed. Use hex colors.
+- Supported syntax: `const`, `if/else`, ternaries, numbers, strings up to 32 characters, `true`, `false`, `null`, numeric `+`, `-`, `*`, `/`, `%`, `!`, `<`, `>`, `===`, `!==`, and `sin`, `cos`, `min`, `max`, `abs`, `round`, `floor`. Repeat with `times(5, i => { ... })` using a constant count from 1 to 64. Property access, arbitrary functions, imports and system APIs are unavailable.
+- Limits per draw: 256 commands, 12,000 tree operations after loop expansion and depth 48. Source is limited to 16,384 characters.
 
-Примеры в themes/fjord, themes/pelagia и themes/umbra. Каталог содержит manifest.json с apiVersion 2, id, name, version, widget, palette и style, а также scene.glsl. Три доступных оформления данных — fjord (Oswald), pelagia (Comfortaa), umbra (Exo 2). Стили используют локальные шрифты с кириллицей. Новый рисунок можно сочетать с любым из этих стилей.
+## V2 hybrid packages
 
-Для подготовки шейдеров на компьютере с Chrome выполните из корня репозитория `npm ci`, затем `npm install --no-save puppeteer-core@24`. Если Chrome установлен не в `/usr/bin/google-chrome`, укажите путь к исполняемому файлу в переменной `CHROME`. В контейнере часы обслуживает Canvas без браузера. Используйте только доверенные локальные исходники.
+See `themes/fjord`, `themes/pelagia` and `themes/umbra`. Each folder has `scene.glsl` and a `manifest.json` with `apiVersion: 2`, `id`, `name`, `version`, `widget`, `palette` and `style`. Three reusable overlay styles are `fjord` (Oswald), `pelagia` (Comfortaa) and `umbra` (Exo 2). Each uses local fonts with Cyrillic support.
 
-    npm run theme -- install themes/fjord
-    npm run theme -- preview fjord calendar active /tmp/fjord-check.gif
+Prepare trusted local shaders on a machine with Chrome. Run the following from the repository root. Set `CHROME` if the executable is not `/usr/bin/google-chrome`. The controller container uses Canvas without a browser.
 
-Фрагментный шейдер реализует vec3 scene(vec2 uv) после hybrid/common.glsl. Начало координат внизу слева. time проходит от нуля до 2π за пять секунд. Для каждой из пар (power, alarm) из hybrid/player.js компилируется 165 кадров при 33 FPS. Спокойствие, средняя активность, пик, предупреждение и тревога выбираются функцией signals из hybrid/engine.js. В лаборатории параметры непрерывные, на контроллере используется ближайшая ступень активности или особое состояние тревоги. Значения и статусы виджетов рисуются по актуальным данным.
+```sh
+npm ci
+npm install --no-save puppeteer-core@24
+npm run theme -- install themes/fjord
+npm run theme -- preview fjord calendar active /tmp/fjord-check.gif
+```
 
-Необязательный массив layers в manifest.json задаёт до восьми прозрачных слоёв в порядке от дальнего к ближнему. Пример элемента — {"file":"bird.png","frames":10,"x":6,"y":32,"drift":8}. Поместите PNG рядом с манифестом. Это горизонтальная лента из 1–50 равных кадров до 128×128 каждый. x и y — левый верхний угол на экране в пикселях. drift — амплитуда горизонтального параллакса. Поверх всех слоёв рисуются данные. Без layers достаточно шейдера.
+The fragment shader defines `vec3 scene(vec2 uv)` after `hybrid/common.glsl`. The origin is at the lower left. `time` runs from zero to 2π in five seconds. Each `(power, alarm)` pair in `hybrid/player.js` gets 165 frames at 33 FPS. `signals` in `hybrid/engine.js` maps activity to calm, medium, peak, warning or alarm. The lab uses continuous parameters. The controller selects the nearest activity level or an alert state and draws current values and statuses on top.
 
-CLI отправляет кадры в source как base64. Каждый кадр содержит 768 байт RGB-палитры и 16384 байта индексов. Общий объём при 33 FPS — 14 150 400 байт. Старые атласы читаются для миграции: для плавного движения пересоберите их из шейдеров. Контроллер не исполняет присланный шейдер или JS. После проверки пяти виджетов атомарно обновляется реестр. Для резервной копии сохраняйте runtime/themes целиком с файлами .frames. Галерея получает атласы видимых тем отдельно по SHA-256.
+The optional `layers` array adds up to eight transparent layers, ordered back to front. Example: `{"file":"bird.png","frames":10,"x":6,"y":32,"drift":8}`. Place the PNG beside the manifest. Use a horizontal strip of equal frames, each up to 128×128. For example, use 1–50 frames for a short sprite loop. `x` and `y` locate the top-left corner in screen pixels. `drift` sets horizontal parallax amplitude. Data appears above the layers. Without layers the shader alone provides the background.
 
-Для календаря без clock выводите sample('duration') целиком. Оно содержит единицы времени, например 18 мин, 1 ч или 16ч 48м. Числовое sample('minutes') оставлено для вычислений.
+The CLI sends base64 frames in `source`. Each frame contains a 768-byte RGB palette and 16,384 index bytes, totaling 14,150,400 bytes at 33 FPS across five states before base64 encoding. Older atlases remain readable for migration; rebuild from shaders for smoother motion. The controller does not execute submitted shader or JavaScript code directly. It validates all five widgets and updates the registry atomically. Back up all of `runtime/themes`, including `.frames` files. The gallery fetches visible atlases separately by SHA-256.
 
-### V2 с авторским интерфейсом (Afterglow)
+For a calendar page without `clock`, display the entire `sample('duration')` string, including its localized units. Use numeric `sample('minutes')` for calculations.
 
-Добавьте рядом с `scene.glsl` файл `renderer.js` на ограниченном языке V1. Установщик передаёт его в `manifest.ui`; сервер повторно проверяет программу и отдаёт галерее дерево, как для V1. Требуется обновлённый контроллер: старые версии игнорируют `ui`. Без файла работает обычный стиль V2. Массив `full` выбирает экраны с программой (по умолчанию все пять), остальные используют `style`.
+### V2 custom overlays (Afterglow)
 
-Сначала выводится атлас GLSL с запечёнными PNG, затем команды программы по порядку, без очистки фона. Можно рисовать до и после `tx`. Координаты центра текста в пикселях. `style` задаёт встроенный шрифт, `face` при наличии заменяет его на вариант DejaVu из V1. Помимо полей текущей страницы доступны `sample('power')` и `sample('alarm')` до округления до ступени проигрывателя. Лимиты программы и GIF те же, что у V1. Для просмотра используйте скрипт навыка с путём пакета.
+Add a restricted V1 `renderer.js` beside `scene.glsl`. The installer includes it in `manifest.ui`. The server validates the program again and sends the parsed tree to the gallery. Older controllers ignore `ui`. Without the file, the regular V2 style applies. `full` selects the widgets drawn by the program (all five by default); others use `style`.
+
+The renderer draws the GLSL atlas with baked PNGs first, then executes commands in order without clearing the background. Draw before or after `tx`; text coordinates specify the center in pixels. `style` selects the built-in font. Optional `face` overrides it with a V1 DejaVu variant. `sample('power')` and `sample('alarm')` expose values before playback quantization. V1 program and GIF limits apply. Preview a package locally with:
+
+```sh
+node skills/timesgate-theme/scripts/preview.cjs themes/afterglow active
+```

@@ -1,6 +1,6 @@
 # TimesGate UI — a web controller for Divoom Times Gate
 
-**English** · [Русский](Readme.Ru.MD) · [Install with an AI agent](INSTALL-AGENT.md)
+**English** · [Russian](Readme.Ru.MD) · [Install with an AI agent](INSTALL-AGENT.md)
 
 ![Djinn · Sunbreak · Outrun · Cirrus · Paper Twins](docs/afterglow.gif)
 
@@ -22,7 +22,7 @@ cd timesgate-ui
 sh scripts/compose-start.sh
 ```
 
-Open the [controller](http://127.0.0.1:47802) on the same computer. Under **Themes → Gallery** (Темы → Галерея), switch between active, idle and error states. The default Compose setup listens on localhost with device output disabled.
+Open the [controller](http://127.0.0.1:47802) on the same computer. Under **Themes → Gallery**, switch between active, idle and error states. The default Compose setup listens on localhost with device output disabled.
 
 ![Rainblock · Burrow · Plasmatic · Rain Runner · Tilt](docs/bento-shift.gif)
 
@@ -37,7 +37,7 @@ Open the [controller](http://127.0.0.1:47802) on the same computer. Under **Them
    ```
 
 2. Run `docker compose up -d`. Open `http://SERVER_LAN_IP:47802` and configure the device and widgets. The device downloads images directly from the server, so the resource URL must be reachable from the device.
-3. Set `TG_DEVICE_ENABLED=1`, run `docker compose up -d` again and check **Device → Device output** (Устройство → Отправка на устройство).
+3. Set `TG_DEVICE_ENABLED=1`, run `docker compose up -d` again and check **Device → Device output**.
 
 Keep the controller on a trusted network. Clients with access can change settings and control the displays. Back up `.env` and `runtime/` privately; they can contain credentials, calendar URLs and personal files.
 

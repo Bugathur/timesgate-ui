@@ -1,4 +1,4 @@
 interface:
-  display_name: "Times Gate 2 · Живые темы"
-  short_description: "Необычные анимированные сцены для пяти экранов"
-  default_prompt: "Используй $timesgate-theme, чтобы придумать оригинальную живую тему для моих часов и показать пять анимированных превью в родном размере."
+  display_name: "Times Gate 2 · Live themes"
+  short_description: "Design animated scenes for five displays"
+  default_prompt: "Use $timesgate-theme to design an original live theme for my Times Gate and show five animated previews at native resolution."

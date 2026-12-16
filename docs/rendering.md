@@ -1,14 +1,10 @@
-# CPU и NVIDIA: генерация анимаций
+# Rendering animations on CPU and NVIDIA GPUs
 
-Образ по умолчанию (`cpu`) не требует графического драйвера. Для `gpu` нужен
-драйвер NVIDIA на хосте и доступ к EGL и GLES 3.1. При настроенном NVIDIA
-Container Toolkit используйте `docker compose -f compose.yaml -f compose.gpu.yaml`
-вместо `docker compose`. Эти файлы описывают рабочий контроллер, для теста
-на отдельном контуре достаточно команд ниже.
+The default `cpu` image needs no graphics driver. The `gpu` build requires an NVIDIA host driver, EGL and GLES 3.1. With NVIDIA Container Toolkit configured, use `docker compose -f compose.yaml -f compose.gpu.yaml` in place of `docker compose` for the controller. To benchmark without accessing the running controller, use the isolated lab below.
 
-## Контур без сети и состояния контроллера
+## Isolated rendering lab
 
-Из корня репозитория timesgate-ui:
+From the repository root:
 
 ```bash
 docker build --target cpu -t tg-render:cpu .
@@ -17,65 +13,38 @@ bash scripts/render-lab.sh cpu node scripts/render-bench.cjs 7
 bash scripts/render-lab.sh gpu node scripts/render-bench.cjs 7
 ```
 
-Скрипт запускает одноразовый контейнер без сети и данных контроллера. Для GPU
-нужен Docker с CDI и устройство `nvidia.com/gpu=0` в `nvidia-ctk cdi list`.
-Как и в Compose, библиотеки подключает CDI. В тесте fallback отключён. Успешный
-GPU-прогон требует реального NVIDIA GL_RENDERER. Для штатных unit-тестов с
-имитатором транспорта используйте окружение как при локальном `npm test`:
+The script runs a disposable container without networking or controller state. GPU tests require Docker with CDI and `nvidia.com/gpu=0` in `nvidia-ctk cdi list`. CDI mounts the libraries, just as in Compose. Fallback is disabled and the benchmark requires an NVIDIA `GL_RENDERER`.
+
+For unit tests with simulated transport, match the local `npm test` environment:
 
 ```bash
 bash scripts/render-lab.sh cpu env -u TG_DEVICE_ENABLED -u TG_V3_PYTHON npm test
 bash scripts/render-lab.sh gpu env -u TG_DEVICE_ENABLED -u TG_V3_PYTHON npm test
 ```
 
-## Реализация
+## Backend selection
 
-На сервере с GTX 1060 локальный `compose.override.yaml` расширяет `app` из
-`compose.gpu.yaml`. Обычный `docker compose up -d --build` здесь выбирает GPU.
-Явный `docker compose -f compose.yaml up -d --build` выбирает базовую сборку.
+If a local `compose.override.yaml` extends `app` from `compose.gpu.yaml`, `docker compose up -d --build` selects the GPU build. Use `docker compose -f compose.yaml up -d --build` to select the base build explicitly.
 
-Для экранов HW402 с `TG_DASHBOARD_JPEG31=1` шейдеры Outrun, Matrix Rain
-и Bellows (только Host Resources с метриками) возвращают полные RGBA-кадры
-порциями до 32 через `renderer/worker.js`. `dashboard/jpeg.js` кодирует их
-в JPEG на CPU. Другие JPEG-сцены рисуются на CPU: стадия индексации палитры
-нужна только GIF. В `renderer.last` поле `format` различает задания `JPEG31`
-и `GIF`; оно описывает последний вызов воркера, а не все текущие экраны.
+Configure `TG_RENDER_BACKEND=cpu|gpu|auto`, `TG_RENDER_FALLBACK=cpu|off` and `TG_RENDER_TIMEOUT_MS=60000`. In `gpu` and `auto` modes, the first animation initializes EGL. With fallback enabled, failed jobs retry on CPU and GPU attempts resume after a minute. If the container itself cannot start because the NVIDIA runtime is missing, use the CPU image. `/api/system` and the system panel show the last job's actual result.
 
-`TG_RENDER_BACKEND=cpu|gpu|auto`, `TG_RENDER_FALLBACK=cpu|off`,
-`TG_RENDER_TIMEOUT_MS=60000`. В режимах gpu/auto приложение пробует EGL при
-первой анимации. При ошибке и включённом fallback задача повторяется на CPU,
-через минуту разрешается новая попытка GPU. Это не заменяет настройку Docker:
-если сам контейнер не запускается из-за отсутствия NVIDIA runtime, используйте
-CPU-сборку. В `/api/system` и на панели системы показывается результат последнего
-задания, а не только запрошенный режим.
+## Rendering pipeline
 
-`dashboard/art.js` готовит первый кадр на CPU. Асинхронный `prepare()` передаёт
-снимок данных длительной анимации в дочерний процесс. Один процесс сохраняет
-контекст и программу между задачами. Очередь ограничена 32 заданиями. Прямой
-синхронный getter `.gif` оставлен для инструментов и CPU-эталона. Статические
-тайлы, короткие phased-анимации и отдельный Python-рендерер V3 не используют EGL.
+`dashboard/art.js` prepares the first frame on CPU. For long animations, asynchronous `prepare()` sends a data snapshot to a child process. One worker reuses the graphics context and program between jobs. The queue holds up to 32 jobs. The synchronous `.gif` getter remains available for tools and CPU reference output. Static tiles, short phased animations and the separate Python V3 renderer bypass EGL.
 
-Шейдеры `renderer/compute.glsl` строят Outrun и Matrix Rain, а также Bellows
-для host-resources с метриками. Шрифты и статические слои рисует Canvas.
-Другие motion-темы используют Canvas с GPU-индексацией. Контроллер не исполняет
-произвольный GLSL из пакетов. Выбор общей палитры, дельты и GIF LZW остаются на CPU.
-Смена backend не меняет частоту, протокол или расписание показов.
+`renderer/compute.glsl` draws Outrun, Matrix Rain and Bellows (Host Resources with metrics only). Canvas draws fonts and static layers. Other motion themes use Canvas with GPU palette indexing for GIFs. The controller does not execute arbitrary GLSL from packages. Shared palette selection, delta calculation and GIF LZW compression run on CPU. Switching backends preserves frame rate, protocol and scheduling.
 
-## Результаты 14 декабря 2026
+On HW402 with `TG_DASHBOARD_JPEG31=1`, the supported shaders return complete RGBA frames in batches of up to 32 through `renderer/worker.js`. `dashboard/jpeg.js` encodes them on CPU. Other JPEG scenes run on CPU because only GIFs need palette indexing. `renderer.last.format` distinguishes `JPEG31` from `GIF` for the last worker call; it does not describe every active screen.
 
-i9-10940X и GTX 1060 6 GB. Медиана семи повторов после прогрева, 128×128,
-33 кадра/с. Для каждого GIF создаётся новый кэш; учтены подготовка первого
-кадра, IPC, рендер и кодирование. Время сети и устройства не входит. `rawMs` —
-отдельное измерение одного уникального цикла первой страницы с чтением RGBA.
+## Benchmark results, December 14, 2026
 
-| Виджет / тема | GIF, с | CPU, мс | GPU-сборка, мс | Ускорение | MAE RGB / 255 |
+Intel i9-10940X and GTX 1060 6 GB. Median of seven runs after warm-up at 128×128 and 33 FPS. Each GIF starts with a fresh cache. Timings include the first frame, IPC, rendering and encoding, excluding network and device time. `rawMs` separately measures one unique cycle of the first page with RGBA readback.
+
+| Widget / theme | GIF (s) | CPU (ms) | GPU build (ms) | Speedup | RGB MAE / 255 |
 |---|---:|---:|---:|---:|---:|
 | Calendar / Outrun | 12 | 938.65 | 81.58 | 11.51× | 0.0283 |
 | Uptime / Matrix Rain | 12 | 1325.87 | 84.72 | 15.65× | 0 |
 | Host Resources / Bellows | 45 | 447.53 | 77.17 | 5.80× | 0.0776 |
 | Paseo / Bento Shift | 5 | 193.70 | 186.35 | 1.04× | 0 |
 
-Сравнение с CPU выполняется после декодирования всех кадров в Pillow, включая
-восстановление дельт. Проверяются размеры, количество кадров, задержки каждого
-кадра и средняя абсолютная ошибка RGB. Измерения относятся к демонстрационным
-данным `active`, эффект зависит от темы и состояния виджета.
+Pillow decodes every frame and reconstructs deltas before comparison against the CPU reference. Checks cover dimensions, frame count, individual delays and mean absolute RGB error. These measurements use `active` demo data. Results vary by theme and widget state.
