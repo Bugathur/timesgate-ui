@@ -1,186 +1,175 @@
-# Панели мониторинга
+# Dashboards
 
-Каждая панель — отдельный плагин в том же контроллере. Выберите тему, настройте данные, отметьте нужные экраны и нажмите **Назначить и обновлять**. Обновления продолжаются при закрытом браузере. Предпросмотр в настройках панели получает GIF с сервера. Раздел «Темы» рисует кадры в браузере. Минимальный интервал отправки на устройство задаётся в дополнительных настройках каждого плагина.
+Each dashboard is a controller plugin. Choose a theme, configure the data source, select the screens and click **Assign and update**. The controller keeps updating the displays after you close the browser. The plugin preview uses a server-generated GIF, while the theme gallery renders in the browser. Each plugin's advanced settings include a minimum send interval.
 
-Тема по умолчанию — Midnight. Если прежняя тема больше недоступна, панель наследует общую тему, а закрепление снимается. Параметр **Общая тема** влияет на все виджеты с настройкой «Наследовать». Поле **Тема виджета** задаёт исключение. Выключатель **Анимация** доступен на всех пяти панелях. Автономное переключение страниц GitHub и ресурсов работает во всех темах. При назначении одной панели на несколько экранов можно выбрать для каждого своё оформление.
+The default theme is **Midnight**. **Global theme** applies to widgets set to **Inherit**. Use **Widget theme** to override it, or style individual screens when the same widget appears on several. If a theme disappears, the panel drops its pin and inherits the global theme. Each widget has an **Animation** switch. Resource and GitHub pages still rotate when animation is off.
 
-Переключатель «Случайная общая тема в 00:00» меняет общую тему в полночь по часовому поясу контроллера. Текущая тема исключается из выбора. При включении режима и ручной смене тема сохраняется до следующей полуночи. Если контроллер пропустил полночь, он выбирает одну новую тему при запуске. Индивидуальные темы виджетов сохраняются.
+**Random global theme at midnight** picks a different theme at midnight in the controller's time zone. Enabling it or manually changing the theme keeps the current choice until midnight. After a missed midnight the controller changes themes once at startup. Widget overrides survive the change.
 
-## Галерея тем
+## Theme gallery
 
-Откройте **Темы** в основной навигации. Верхняя строка показывает последнее подтверждённое оформление каждого экрана выбранного устройства. До первой успешной отправки название может отсутствовать. Номер на карточке показывает, где сейчас используется тема.
+Open **Themes**. The top row shows the last confirmed theme for each screen on the selected device. A name may be blank until the first successful send. Numbers on cards indicate where a theme is in use.
 
-В **Галерее** выберите содержимое для всех карточек. Например, откройте Paseo, чтобы сравнить работу агентов в Bento Shift и других темах. В режиме **Все экраны** каждая строка показывает одну тему для сайтов, Paseo, часов, ресурсов и GitHub. На телефоне прокручивайте таблицу по горизонтали. Размеры S, M и L меняют только масштаб просмотра.
+In **Gallery**, select a widget to compare it across themes. **All screens** shows one theme per row across Uptime, Paseo, Calendar, Host Resources and GitHub Activity. Scroll horizontally on phones. S, M and L only change preview scale.
 
-По умолчанию используются демонстрационные данные. Переключайте активность, ожидание и ошибку или выберите **Автоматически**, чтобы увидеть все состояния по очереди. Режим **Текущие** показывает последние данные контроллера. Если виджет выключен или ещё не получил данные, используйте деморежим.
+The gallery starts with demo data. Select active, idle or error, or use **Automatic** to cycle through them. **Current** uses the latest controller data. Switch back to demo data if a widget is disabled or has not received a reading yet.
 
-Нажмите на картинку, чтобы увеличить её. Под ней можно выбрать другой виджет. Клавиши ← и → переключают темы, Esc закрывает просмотр. **Пауза** останавливает движение только в галерее. Просмотр, поиск, сортировка и фильтры не меняют оформление часов.
+Click a preview to enlarge it and choose a different widget below the image. Use the left and right arrow keys to change themes and Esc to close. **Pause** affects the gallery only. Browsing, searching, sorting and filtering do not change the device.
 
-### Избранное и ротация
+### Favorites and rotation
 
-- Цветная точка показывает акцент подсветки. В увеличенном просмотре виден код цвета.
-- Значок ▶ означает поддержку анимации. Движение может зависеть от данных, например от активности агентов. Галерея показывает возможности темы даже при выключенной анимации на часах.
-- Нажмите ☆, чтобы добавить тему в избранное, или ★, чтобы убрать её.
-- Нажмите ↻, чтобы исключить тему из случайного выбора на всех устройствах. Нажмите ⊘, чтобы вернуть её. Ручное назначение исключённой темы остаётся доступным.
-- Откройте **Выбрать**, отметьте карточки и выберите действие. **Включить все** снимает общие запреты. **Оставить только избранные** исключает остальные темы из текущего каталога. Изменение избранного позже не меняет этот набор. Новые темы включаются автоматически.
+- The colored dot shows the edge-light accent. The enlarged preview includes its color code.
+- ▶ indicates animation support. Motion may depend on activity. The gallery can show motion even when device animation is off.
+- Click ☆ to add a favorite or ★ to remove it.
+- Click ↻ to exclude a theme from random selection on all devices, or ⊘ to restore it. You can still apply it manually.
+- Use **Select** for bulk actions. **Enable all** clears global exclusions. **Keep favorites only** excludes all other themes currently in the catalog. Later changes to favorites do not change that selection. New themes are enabled automatically.
 
-Чтобы исключить отдельные сочетания, откройте тему, разверните **Настроить исключения для этой темы**, отметьте виджеты или экраны и сохраните. Запрет для виджета действует на всех устройствах и следует за виджетом при переносе. Запрет для экрана действует на выбранной позиции текущего устройства. Например, можно исключить Outrun для ресурсов, сохранив её для часов. Индивидуальные запреты сохраняются при включении всех тем. Для их удаления используйте **Выбрать → Сбросить исключения экранов и виджетов**.
+For finer control, open a theme, expand **Configure exclusions for this theme**, select widgets or screens and save. Widget exclusions follow the widget across devices. Screen exclusions apply to a position on the selected device. For example, exclude Outrun for resources but keep it for the clock. **Enable all** preserves these rules. To clear them, use **Select → Reset screen and widget exclusions**.
 
-### Назначение темы
+### Assign a theme
 
-В увеличенном просмотре выберите один экран или **Все совместимые экраны**. Назначенные виджеты и другой контент останутся на своих местах.
+In the enlarged preview, choose one screen or **All compatible screens**. Widgets and other content stay in place.
 
-- **Применить** снимает предыдущее закрепление и задаёт тему до следующей автоматической смены. Если смена выключена, выбор сохраняется до ручного изменения.
-- **Закрепить** оставляет тему на экране при дальнейших сменах. Например, закрепите Bento Shift на экране с Paseo и оставьте остальные в ротации. Значок ⚑ обозначает закрепление.
-- **Вернуть авто** снимает ручной выбор и закрепление. Экран снова следует ротации или настройкам своей панели.
+- **Apply** clears any previous pin and keeps the theme until the next automatic change, or until you change it manually if rotation is off.
+- **Pin** keeps the theme through subsequent rotations. For example, pin Bento Shift to Paseo while the other screens rotate. A flag (⚑) marks a pin.
+- **Return to automatic** clears the override and pin. The screen follows rotation or its panel settings again.
 
-Избранное, исключения и назначения сохраняются на контроллере. Размер карточек, вид галереи, сортировка, выбранный виджет, источник данных и пауза сохраняются в браузере.
+The controller stores favorites, exclusions and assignments. The browser remembers card size, gallery view, sorting, widget, data source and pause state.
 
-## Темы и компоновка
+## Themes and layouts
 
-Matrix Rain, Cyberpunk и Warhammer Gothic используют цифровой дождь, неоновые углы и готические щиты соответственно. Outrun и Deep Sea добавляют пейзажи, Blueprint и Lunar Station напоминают приборные панели. Sakura и Game Pocket используют светлый фон, Amber CRT — янтарное свечение.
+Matrix Rain uses falling characters, Cyberpunk uses neon corners and Warhammer Gothic uses shields. Outrun and Deep Sea add landscapes. Blueprint and Lunar Station resemble instrument panels. Sakura and Game Pocket use light backgrounds, while Amber CRT adds an amber glow.
 
-В Orbital и Sonar шкалы идут по часовой стрелке. В Hive Mind каждой строке соответствует сота. В Night Shift нагрузку показывают высоты зданий, в Pocket Garden — высоты цветов, в Lava Lab — уровни жидкости. В Pit Lane выделены крупные цифры. Все темы доступны в общей ротации и в настройках отдельной панели.
+Orbital and Sonar use clockwise gauges. Hive Mind maps each row to a honeycomb cell. Night Shift uses building height, Pocket Garden uses flower height and Lava Lab uses liquid levels. Pit Lane emphasizes large digits. These themes support both global rotation and individual panel settings.
 
-На панели Paseo четыре счётчика идут слева направо или сверху вниз в порядке «работают», «вопрос», «непрочитано», «ошибка». На панели ресурсов DISK показывает занятое место.
+## Website uptime
 
-## Сайты
+Copy [monitoring.example.json](monitoring.example.json) to `runtime/data/monitoring.json` (or `data/monitoring.json` without Docker), enter up to five domains and labels, then restart the controller. Without this file, network checks are disabled. Use a bare domain in `domain`, with no scheme, path or query. Enable `jira` to check application state.
 
-Скопируйте `docs/monitoring.example.json` в `runtime/data/monitoring.json`, укажите до пяти доменов и подписей и перезапустите контроллер. Для запуска без Docker используйте каталог `data/`. Без файла сетевые проверки отключены. Поле `domain` содержит только домен без схемы, пути и параметров. Флаг `jira` включает проверку состояния приложения.
+By default the server sends an HTTPS GET every minute, follows redirects and measures response time. Jira requires a successful `/status` response with `state=RUNNING`. One failure turns the indicator yellow, two consecutive failures turn it red. The first two successful checks after recovery may still appear yellow. Gray means no recent results. You can adjust the latency threshold, interval, timeout and expiry. The device shows up to 14 checks per site, newest at the right or bottom. The browser shows a daily summary.
 
-Сайты проверяются раз в минуту. Для Jira требуется успешный ответ `/status` со значением `state=RUNNING`. Опрос идёт с сервера контроллера по HTTPS GET с переходом по перенаправлениям. Оценивается время до ответа. Первая ошибка делает индикатор жёлтым. Две ошибки подряд дают красный. После восстановления два успешных ответа ещё могут быть жёлтыми из-за недавних ошибок. Серый индикатор означает отсутствие свежих проверок. Порог задержки, интервал, таймаут и время устаревания можно изменить. На часах отображаются до 14 последних проверок, в браузере доступна сводка за сутки.
+## Paseo agents and host resources
 
-## Агенты и ресурсы
+The two plugins share poll results and settings for up to three hosts. Enter each collector's service address with port and no path, and the key without the `Bearer` prefix. Re-enter the key when changing the address. With Docker host networking, a local collector is reachable over loopback on port 47810. Use HTTPS or a protected network for remote collectors.
 
-Два плагина совместно используют настройки трёх хостов и результаты опроса. Для каждого хоста укажите адрес сервиса с портом без пути и ключ без слова Bearer. При смене адреса ключ нужно ввести повторно. В Docker с host networking локальный сборщик доступен на loopback-интерфейсе, порт 47810. Для удалённых используйте защищённую сеть либо HTTPS. Не передавайте ключи по публичным каналам.
+Paseo shows working agents in blue, questions in yellow, unread results in green and errors in red, in that order. Read left to right or top to bottom, top pair first in a 2×2 layout. Above ten agents, four colored counters replace individual blocks. `OFFLINE` means no fresh collector response. `PASEO OFF` means the collector responds but agent data is unavailable.
 
-Голубой прямоугольник — работа, жёлтый — вопрос, зелёный — непрочитанный результат, красный — ошибка. При более чем десяти агентах используются четыре цветных счётчика. OFFLINE означает отсутствие свежего ответа сборщика. PASEO OFF означает отсутствие актуальных данных агента при работающем сборщике.
+Resources rotate through hosts every 15 seconds in GIF mode. Automatic selection shows CPU, RAM, GPU and VRAM with a selected GPU, or CPU, RAM, SWAP and TEMP without one. To override this, enter four comma-separated metric names. `GTEMP` measures GPU temperature, `TEMP` CPU temperature and `SWAP` swap usage. The fifth metric, `DISK`, shows space **used** on the root partition or first configured filesystem. It turns red at 90%. Temperatures use degrees; other metrics use percentages. A dash means no reading.
 
-Ресурсы переключаются между настроенными хостами каждые 15 секунд. Автоматический выбор даёт CPU, RAM, GPU, VRAM при наличии выбранной видеокарты или CPU, RAM, SWAP, TEMP без неё. Пятая колонка DISK показывает процент занятого места на корневом разделе или первой настроенной файловой системе. При заполнении от 90% столбец становится красным. Для ручного выбора введите четыре названия через запятую. GTEMP — температура GPU, TEMP — CPU, SWAP — доля занятого раздела подкачки. Прочерк означает отсутствие измерения.
+### Register a collector
+
+Use the host IDs in the panel settings (`node1`, `node2`, `node3` on a fresh install). From the collector directory run:
+
+```sh
+node /path/to/register-collector.cjs HOST_ID COLLECTOR_IP CONTROLLER_IP
+```
+
+The script reads `credentials/api-token`, validates the ID and metrics, registers the host via REST and checks the counters. Use a trusted network because HTTP transmits the key in plain text.
 
 ## Google Calendar
 
-### Единое расписание из ICS
+### Combine ICS feeds
 
-В разделе «Календари ICS» нажмите «Добавить календарь». Задайте произвольное название и вставьте закрытую ссылку HTTPS или webcal. В Google Календаре она находится в настройках конкретного календаря в разделе «Интеграция календаря» → «Закрытый адрес в формате iCal». Повторите для всех календарей и нажмите «Сохранить». Для ICS вход в Google Cloud не требуется.
+Under **ICS calendars**, choose **Add calendar**, give it a name and paste its private HTTPS or webcal URL. In Google Calendar, open the individual calendar's settings and look under **Integrate calendar → Secret address in iCal format**. Add the other feeds and save. ICS needs no Google Cloud sign-in.
 
-Все включённые источники формируют общее расписание на ближайшие восемь дней. Одинаковые UID и исходное время начала объединяются. Порядок добавления не задаёт приоритет. Если подключён OAuth, события выбранных календарей Google также попадут в общее расписание. Для проверки используйте «Обновить данные». При сбое источника последнее расписание этого календаря доступно до десяти минут с момента успешной проверки, остальные обновляются независимо.
+Enabled feeds and selected OAuth calendars contribute to one eight-day schedule. Entries with the same UID and original start time are merged regardless of subscription order. Choose **Refresh data** to check the result. If one feed fails, its last successful schedule remains available for up to ten minutes while the others update independently.
 
-Названия служат для управления подписками. Флажок отключает календарь без удаления. Чтобы изменить ссылку, введите новую в поле замены. Кнопка «Убрать» удаляет источник после сохранения. Закрытые адреса дают доступ к событиям, поэтому используйте HTTPS для панели либо доверенную сеть. Ссылки хранятся в локальном файле данных и не возвращаются браузеру. Контроллер принимает прямые HTTPS-адреса внешних серверов без переходов на другие URL.
+Use the checkbox to disable a feed without deleting it. Enter a replacement URL to change it, or choose **Remove** and save to delete it. Private URLs grant access to events. Use HTTPS or a trusted network. The controller stores URLs locally and does not send them back to the browser. Use direct external HTTPS endpoints; redirects are not followed.
 
-### Дополнительный вариант через Google OAuth
+### Optional Google OAuth setup
 
-1. В Google Cloud включите Calendar API. Создайте OAuth Client ID типа «Веб-приложение» и разрешите своему аккаунту доступ к приложению. Для длительной эксплуатации учитывайте срок действия refresh token у приложения в тестовом режиме.
-2. Добавьте точный адрес возврата вида `https://<ваш-домен>/api/calendar/callback`. Для локальной работы Google допускает `http://localhost:47802/api/calendar/callback`. Этот адрес подходит и для браузера на другом компьютере в доверенной локальной сети. При доступе к контроллеру по HTTP используйте доверенную сеть, поскольку запросы к нему передаются без шифрования.
-3. В панели Google Calendar заполните OAuth Client ID, Client Secret и адрес возврата. Нажмите **Подключить Google**. Запрашивается только чтение списка календарей и событий.
-4. Для браузера на другом компьютере выберите «Войти в Google в новой вкладке». Подтвердите доступ. Если localhost не откроется, скопируйте полный URL из адресной строки после перенаправления на localhost. Вернитесь в панель, вставьте его в поле «Адрес после входа» и нажмите «Завершить подключение». Ссылка одноразовая, срок действия сеанса 10 минут. Никому не передавайте её. Для прямого HTTPS-возврата достаточно снова открыть панель.
-5. Отметьте нужные календари и сохраните. По умолчанию выбран основной. Время отображается в указанном часовом поясе IANA. События на весь день можно включить отдельно.
+1. Enable the Calendar API in Google Cloud, create a **Web application** OAuth client and authorize your account. Check refresh-token expiry if the app remains in testing mode.
+2. Register the exact redirect URI, such as `https://your-domain.example/api/calendar/callback`. Google also allows `http://localhost:47802/api/calendar/callback` for local use. For HTTP, use a trusted network.
+3. Enter the client ID, client secret and redirect URI in the Google Calendar panel. Click **Connect Google**. Access is read-only for calendar lists and events.
+4. From another computer, choose **Sign in to Google in a new tab** and grant access. If localhost fails to load, copy the full redirected URL, paste it into **Address after sign-in** and click **Finish connecting**. It is single-use, expires after ten minutes and should stay private. With direct HTTPS callbacks, reopen the panel instead.
+5. Select calendars and save. The primary calendar is selected by default. Choose an IANA time zone and optionally include all-day events.
 
-Проверка календарей выполняется каждые три минуты. Повторяющиеся события разворачиваются на восемь дней, встречи с одинаковым идентификатором iCal и началом объединяются. Отменённые и отклонённые исключаются. Если активной встречи нет, экран показывает обратный отсчёт до ближайшей встречи сегодня или часы и следующую дату. **Отключить аккаунт** удаляет refresh token из локальной конфигурации. Доступ приложению можно отозвать в аккаунте Google.
+The controller checks calendars every three minutes, expands recurring events over eight days, merges matching iCal IDs and start times, and skips canceled or declined events. Between meetings it shows a countdown to the next meeting today or the clock and next date. **Disconnect account** removes the local refresh token. You can also revoke access in Google.
 
 ## GitHub
 
-Добавьте токен с доступом на чтение нужных репозиториев и разрешениями организаций. Учитываются лишь доступные этому токену данные. По умолчанию считаются созданные вами PR и ваши PR, влитые любым пользователем. Можно выбрать владельцев, отдельные репозитории и авторов. В режиме «Выбранные пользователи» для влитых PR применяется фильтр merged-by. Общую статистику всех авторов ограничьте владельцами или репозиториями.
+Provide a token with read access to the relevant repositories and any required organization approvals. Only data visible to the token counts. By default the widget counts PRs you created and your PRs merged by anyone. Filter by owner, repository or author. Use `merged-by` to filter by the people who merged PRs. Restrict all-author totals to specific owners or repositories.
 
-День считается от местной полуночи и сравнивается с таким же отрезком вчерашнего дня или, по настройке, со всем вчерашним днём. За неделю берутся последние 168 часов на момент сбора данных и сравниваются с предшествующими 168 часами. Белая метка означает значение прошлого периода. Неполные ответы и ошибки API не превращаются в нулевые значения. Последняя сводка при ошибке помечается знаком предупреждения.
+Today starts at local midnight. Compare it with the same portion of yesterday or all of yesterday. The rolling week covers the last 168 hours at collection time and compares them with the preceding 168 hours. A white marker shows the previous value. Colors indicate a rise, decline or tie. A green dot means fresh data; yellow warns of stale or missing data. Incomplete responses and API failures flag the last snapshot rather than replacing it with zeros. Readings older than 45 minutes are flagged.
 
-Без токена в плагине можно обновлять `runtime/data/github-counts.json` отдельно на хосте. См. `scripts/github-counts.cjs`. Фильтры веб-интерфейса применяются к прямому подключению. Данные старше 45 минут помечаются предупреждением.
+### Host-side GitHub summary on Linux
 
-## Развёртывание
+Without a plugin token, update `runtime/data/github-counts.json` on the host using `scripts/github-counts.cjs`. UI filters apply only to direct connections. To keep the token outside the container, set `GH_TOKEN` in the user's login shell and run `sh scripts/github-timer.sh` from the project root. The timer collects your PRs across accessible personal and organization repositories every ten minutes, including merges by others. The service's `TZ` defaults to `Europe/Moscow` and affects day boundaries only.
 
-В Docker убедитесь, что все пять каталогов плагинов из этой версии доступны в `runtime/plugins`. Скрипт `scripts/compose-start.sh` копирует отсутствующие плагины, но не перезаписывает существующие. Сравните файлы перед обновлением. Общие модули находятся в `dashboard/`, а стили и код карточек — в `public/dashboard.css` и `public/dashboard.js`. Эти файлы входят в образ.
+- Check: `systemctl --user status timesgate-github.timer`
+- Disable: `systemctl --user disable --now timesgate-github.timer`
 
-Храните конфигурацию в закрытом каталоге данных. Ключи и OAuth refresh token сохраняются в файлах с правами 0600. Интерфейс рассчитан на доверенную локальную сеть. Названия встреч попадают на экран и в превью, доступное в сети контроллера. Не публикуйте контроллер в интернете.
+## Deployment and testing
 
-Чтобы проверить панели без часов и не читать реестр установленных тем, в Linux выполните `TG_THEME_DIR="$(mktemp -d)" node --test test/dashboard.test.js`.
+For Docker, check that `runtime/plugins` contains all five dashboard plugins from this release. `scripts/compose-start.sh` copies missing plugins but preserves existing ones. Compare files before updating. Shared modules in `dashboard/` and the UI in `public/dashboard.css` and `public/dashboard.js` ship in the image.
 
-### Сводка GitHub на Linux
+Keep the data directory private. Keys and OAuth refresh tokens are stored in files with mode `0600`. Meeting titles appear on the device and in network-accessible previews. Keep the controller on a trusted LAN.
 
-Чтобы не передавать ключ GitHub в контейнер, настройте `GH_TOKEN` в окружении входной оболочки пользователя и запустите `sh scripts/github-timer.sh` из корня проекта. Таймер обновляет сводку каждые 10 минут. Учитываются ваши PR во всех доступных личных и организационных репозиториях, включая слияния другими людьми. Границы суток определяет `TZ` в сервисе (по умолчанию `Europe/Moscow`). Недельные интервалы от часового пояса не зависят.
+On Linux, run `TG_THEME_DIR="$(mktemp -d)" node --test test/dashboard.test.js` to test without hardware or the installed theme registry. `npm test` covers OAuth, gallery timing, alert priority and restoration after GIFs using virtual clocks. With Chrome and `puppeteer-core`, run `node scripts/calendar-browser-test.cjs` from the project root. Set `CHROME_BIN` if needed. The test uses a temporary directory, mocks Google responses and checks persistence of two calendar selections.
 
-- Проверить таймер: `systemctl --user status timesgate-github.timer`.
-- Отключить: `systemctl --user disable --now timesgate-github.timer`.
+See also [Gallery sync and random screensavers](gallery.md#sync-and-random-screensavers).
 
-Подробнее о [загрузке библиотеки и заставках](gallery.md#синхронизация-и-случайные-заставки).
+## HW402 output: direct JPEG upload
 
+In Compose, `TG_DASHBOARD_JPEG31=1` sends all five dashboards through the shared queue on HW402 devices with a known `DeviceId`. To revert, set `TG_DASHBOARD_JPEG31=0` and run `docker compose up -d app`. Browser `/preview.gif` and media gallery files follow separate paths. The screen thumbnail shows the first JPEG frame of the last transfer.
 
-## Вывод на HW402: JPEG без обратного скачивания
-
-В Compose `TG_DASHBOARD_JPEG31=1` включает для HW402 с известным DeviceId передачу пяти панелей (Uptime, Paseo, Calendar, Host Resources, GitHub Activity) через общую очередь. Для отката `TG_DASHBOARD_JPEG31=0` и `docker compose up -d app`. Браузерный `/preview.gif` и файлы из медиагалереи имеют отдельный путь. Миниатюра последней передачи JPEG в состоянии экрана — первый кадр.
-
-| Движок | Подготовка одной страницы |
-|---|---|
-| Статические и фазовые темы | Статика — один JPEG (`Draw/SendHttpGif`); для движущихся фаз сохраняется их период |
-| Десять старых сцен Motion | 12 секунд, до 125 кадров с шагом 96 мс |
-| Kinetic, пакеты, гибридные Canvas/атласы | 5 секунд, целевые 125 кадров по 40 мс |
-| Python V3 | Тот же 5-секундный цикл, RGB прямо из `v3/controller.py` через очередь `dashboard/v3.js` |
-
-`dashboard/jpeg.js` кодирует только выбранную страницу при фактической отправке. Сначала качество JPEG 70, при превышении бюджета 600 КиБ — 50, затем при необходимости равномерная выборка меньшего числа кадров с пересчётом задержки. Это консервативный бюджет клиента. `pixel-upload.js` формирует тип 31 и multipart `Draw/PixelLocalHttp`; `device-transport.js` выполняет один POST на `/upload` через ту же очередь, что остальные команды. В журнале `command.end` доступны `frames`, `delayMs`, `quality`, `jpegBytes` и `accepted`.
-
-У каждой панели собственная позиция в последовательности. Для Host Resources одна страница — один хост, для GitHub — день или неделя. После принятой отправки движок запоминает следующую страницу. По умолчанию обе панели ждут 10 секунд перед следующим рендером. Сохранённые интервалы имеют приоритет; фактическая задержка включает минимум отправки, очередь, рендер и HTTP. Изменение данных соседней страницы не меняет ключ текущей. Опрос источников не привязан к длине клипа. При остановке контроллера остаётся последний локальный цикл, чередование страниц требует работающего сервера.
-
-## Анимация и GIF-предпросмотр
-
-Orbital, Night Shift, Lava Lab, Sonar, Outrun, Deep Sea, Matrix Rain, Pocket Garden, Sakura и Warhammer Gothic поддерживают движение на всех пяти панелях. В Lava Lab интенсивность бурления отражает загрузку ресурса. В Sonar при большом числе агентов вместо точек появляются счётчики по статусам. Переключатель «Анимация» сохраняется отдельно для каждого виджета.
-
-### Анимированные сцены
-
-Каждая тема работает с пятью виджетами. В таблице собраны сочетания, на которых особенно хорошо видна основная анимация.
-
-| Виджет | Примеры |
+| Renderer | One page |
 | --- | --- |
-| Сайты | Foghorn · маяк |
-| Paseo | Bento Shift · коты за работой, Lift Off · ракеты, Spin Cycle · прачечная |
-| Часы | Breach · кит, Regalia · павлин, Alpine Post · канатка |
-| Ресурсы | Bellows · мехи, Slipware · керамика, Newton · маятники, Votive · свечи |
-| GitHub | Bascules · мост, Maki Express · суши, Paper Twins · журавли |
+| Static and phased themes | One static JPEG via `Draw/SendHttpGif`; moving phases retain their period |
+| Ten original Motion scenes | 12 seconds, up to 125 frames at 96 ms |
+| Kinetic, packages, hybrid Canvas and atlases | 5 seconds, targeting 125 frames at 40 ms |
+| Python V3 | Same 5-second loop, RGB from `v3/controller.py` through `dashboard/v3.js` |
 
-У сайтов последняя проверка справа или снизу. В Paseo порядок счётчиков сохраняется, в сетке 2×2 сначала читается верхняя пара. Цвета GitHub показывают рост, спад или равенство с прошлым периодом. Зелёная точка означает свежий снимок, жёлтая предупреждает об устаревании или отсутствии данных. У ресурсов знак процента относится ко всем показателям, кроме температуры в градусах. DISK означает занятое место. При недоступном измерении вместо числа виден прочерк.
+`dashboard/jpeg.js` encodes only the selected page at send time. It starts at JPEG quality 70, drops to 50 above the conservative 600 KiB client budget, then evenly samples fewer frames and adjusts their delay if needed. `pixel-upload.js` builds a type 31 multipart `Draw/PixelLocalHttp` request. `device-transport.js` queues one POST to `/upload` alongside other commands. The `command.end` log includes `frames`, `delayMs`, `quality`, `jpegBytes` and `accepted`.
 
-### Paseo в трёх сценах
+Each dashboard advances independently after an accepted send. One resource page represents a host; GitHub alternates day and week. Both default to ten seconds before rendering again. Saved intervals take precedence. Actual timing includes the minimum send interval, queue, render and HTTP time. Other pages do not invalidate the current page's cache key. Polling is independent of clip length. If the controller stops, the last local loop keeps playing but pages stop rotating.
 
-В Bento Shift каждому хосту соответствует отдельный кот. Размер и окраска зависят от имени хоста независимо от порядка строк. Giga и Debian — большие коты, home — котёнок. Во время работы кот пишет карандашом, при вопросе поворачивается к зрителю и машет лапой. Если остались активные задачи, другой лапой он продолжает писать. После завершения работы кот спит, даже если остались непрочитанные результаты. При ошибке без активных задач кот хватается за голову. При отсутствии данных видны пустое кресло и статус хоста.
+## Animation and GIF previews
 
-Тот же порядок состояний используется ещё в двух темах. В Lift Off ракета взлетает, ждёт ответа с вопросом в иллюминаторе или отдыхает на площадке. В Spin Cycle барабан вращается, покачивается в ожидании ответа или показывает стопку белья. Вопрос имеет приоритет над работой, работа — над позой ошибки. Все четыре счётчика доступны одновременно при получении данных.
+Orbital, Night Shift, Lava Lab, Sonar, Outrun, Deep Sea, Matrix Rain, Pocket Garden, Sakura and Warhammer Gothic animate all five widgets. Lava Lab bubbles more under load. Sonar replaces dots with status counters for large agent counts.
 
-### Скорость и передача
+| Widget | Examples |
+| --- | --- |
+| Uptime | Foghorn lighthouse |
+| Paseo | Bento Shift cats, Lift Off rockets, Spin Cycle laundry |
+| Calendar | Breach whale, Regalia peacock, Alpine Post cable car |
+| Resources | Bellows, Slipware pottery, Newton pendulums, Votive candles |
+| GitHub | Bascules bridge, Maki Express sushi, Paper Twins cranes |
 
-Период рисунка составляет 5 секунд у новых тем и 12 секунд у предыдущих десяти. Фаза вычисляется по прошедшему времени внутри GIF. Длительность страницы задаётся отдельно. Например, Bellows за 15 секунд проходит три цикла, а три хоста занимают 45 секунд. Опрос источников и минимальный интервал отправки от FPS не зависят.
+In Bento Shift, each host's name determines its cat's size and color, independently of row order. A working cat writes with a pencil. A question makes it wave, continuing to write with the other paw if work remains. It sleeps after work even with unread results, holds its head on an idle error, and leaves an empty chair and host status when data is missing.
 
-Анимированные сцены V1–V3 используют `dashboard/timeline.js`: при 33 кадрах/с за пять секунд выводится 165 кадров. Время каждой границы округляется до сотой секунды, поэтому задержки 30 и 40 мс не дают накопленного дрейфа. Контроллер строит общую палитру, начинает каждую страницу полным кадром и кеширует повторяющиеся изменения внутри неё.
+Lift Off rockets launch, wait with a question in the window or rest on the pad. Spin Cycle drums turn, rock while waiting or show folded laundry. In these scenes questions take priority over work, then errors. All four counters remain visible when data is available.
 
-Размер GIF и число кадров не снижают частоту или качество палитры. Ротации 3×15 и 2×20 секунд содержат 1485 и 1320 кадров соответственно. Отключение «Анимации» сохраняет автоматическую смену страниц. Ожидание подтверждения HTTP-выдачи задаёт `TG_GIF_TIMEOUT_MS` (по умолчанию 60 с). Физические пределы декодера неизвестны.
+### Timing and delivery
 
-Устройство самостоятельно скачивает GIF по команде Device/PlayGif. Журнал downloaded показывает статус и длительность отправки HTTP-ответа сервером, включая размер с заголовками. Декодирование на экране и длительность индикатора загрузки по этому журналу определить нельзя.
+New scenes loop in five seconds and the ten original scenes in twelve. Phase follows elapsed GIF time independently of page duration. Bellows repeats three times in a 15-second page, so three hosts take 45 seconds. FPS does not affect polling or minimum send intervals.
 
-## Обновления экранов в режиме GIF
+V1–V3 use `dashboard/timeline.js`: 165 frames per five seconds at 33 FPS. Rounding frame boundaries to centiseconds yields 30 and 40 ms delays without accumulated drift. The controller builds a shared palette, starts each page with a full frame and caches repeated changes. File size and frame count do not reduce frame rate or palette quality. Rotations of 3×15 and 2×20 seconds contain 1,485 and 1,320 frames respectively.
 
-- Без эффектов сайты передаются одним JPEG. Пока все 14 сегментов каждой строки зелёные и статусы не меняются, продолжается только мониторинг. После сбоя история перемещается при новых проверках.
-- Paseo обновляется при изменении видимых счётчиков или доступности хостов. Время снимка и метрики не входят в ключ изображения.
-- Для одного хоста без эффектов используется статический JPEG. Небольшие изменения до трёх пунктов накапливаются до минуты. Изменения критического состояния обходят порог. При нескольких хостах на Hardware 402 часы получают один GIF со страницей на каждый настроенный хост. Новые показатели заменяют цикл после показа всех кадров. Для трёх хостов с настройками по умолчанию это 45 секунд.
-- GitHub чередует день и неделю внутри GIF каждые 20 секунд. Смена периода не вызывает сетевую команду. Изменение счётчиков, признака устаревания, интервала или темы вызывает новую отправку.
-- Для автономного показа нужен доступный часам адрес ресурсов. Перезапуск контроллера, ручное назначение и возврат из заставки могут повторно отправить содержимое.
+`Device/PlayGif` tells the device to download the GIF. `TG_GIF_TIMEOUT_MS` defaults to 60 seconds for HTTP delivery confirmation. The `downloaded` log reports server response status, duration and size including headers. It cannot measure on-device decoding or loading time. Hardware decoder limits are unknown.
 
-Для установки collector используйте идентификаторы из настроек панели. На новой установке это `node1`, `node2` и `node3`. Для регистрации запустите в каталоге collector команду `node /path/to/register-collector.cjs HOST_ID COLLECTOR_IP CONTROLLER_IP`. Скрипт читает локальный файл `credentials/api-token`, проверяет ID и метрики, регистрирует хост через REST и проверяет счётчики. Используйте доверенную сеть, поскольку HTTP передаёт ключ открытым текстом.
+### Screen updates in GIF mode
 
-### Проверки календаря и заставок
+- Without effects, uptime uses one JPEG. Monitoring continues without resending while all 14 segments per row stay green and statuses are unchanged. After a failure the history advances with each check.
+- Paseo updates on visible counter or availability changes. Snapshot time and resource readings are excluded from the image key.
+- One host without effects uses a static JPEG. Changes of up to three points accumulate for up to a minute unless critical status changes. Multiple HW402 hosts share one GIF. New readings replace it after the full cycle, normally 45 seconds for three hosts.
+- GitHub changes pages inside the GIF every 20 seconds without a network command. Counter, freshness, interval or theme changes trigger a new send.
+- The resource URL must be reachable from the device. Restarting, reassigning or returning from a screensaver may resend content.
 
-`npm test` проверяет OAuth, интервалы галереи, приоритет предупреждений и восстановление данных после GIF с виртуальными часами. Для проверки панели в Chrome запустите `node scripts/calendar-browser-test.cjs` из каталога timesgate-ui с доступным puppeteer-core. Путь к Chrome можно задать в CHROME_BIN. Скрипт использует временный каталог, имитирует ответы Google и проверяет сохранение двух выбранных календарей.
+## Edge lighting
 
-## Подсветка краёв
+Theme-based edge lighting is on by default. The controller picks one steady color per device at startup, when saving a global theme and at midnight rotation. Applying or pinning a gallery theme takes screen colors into account. The preview shows the RGB code; physical LEDs may differ.
 
-«Подсветка краёв по темам» включена по умолчанию. Контроллер выбирает один постоянный цвет на устройство при запуске, сохранении новой общей темы и смене темы в полночь. При закреплении или применении темы через галерею контроллер учитывает выбранные цвета экранов. В предпросмотре показаны цвет краёв и его RGB-код. Оттенок реальных светодиодов может отличаться.
+The controller reads `Channel/GetRGBInfo`, preserves brightness and other zones, then sets steady edge effect 4 using `Channel/SetRGBInfo`. Manual colors last until the next global theme or restart. Temporary alerts restore the previous color. Disabling theme lighting leaves the last color in place for manual control under **Ambient light**.
 
-Контроллер читает настройки через `Channel/GetRGBInfo`, сохраняет яркость и остальные зоны и задаёт для края постоянный эффект 4 через `Channel/SetRGBInfo`. Ручная смена цвета действует до следующей общей темы или перезапуска. Временное оповещение возвращает предыдущий цвет. Отключение привязки оставляет последнюю подсветку и позволяет управлять ею вручную в Ambient light.
+## Random screen themes
 
-## Случайные темы экранов
+Under **Screens**, enable **Random screen themes**, set a shared interval of 1–1,440 minutes and save. Enabling picks the first set immediately. Changing the interval reschedules the next change without replacing the current set. Previews show confirmed themes, edge color and the next change in browser time.
 
-В разделе «Экраны» включите «Случайные темы экранов», укажите единый интервал от 1 до 1440 минут и нажмите «Сохранить». Первый набор выбирается при включении. Изменение интервала переносит следующий запуск без досрочной смены оформления. Предпросмотры показывают подтверждённые темы, под ними видны цвет подсветки и время следующей смены по часам браузера.
+With a shared pool, each position cycles through every allowed theme in random order. With individual exclusions the controller maximizes variety and minimizes repeats. Fewer than five themes may require duplicates. Leave at least one choice for each unpinned screen. Choices survive restarts; missed rotations collapse into one. Assignments, widget settings and the Gallery schedule are preserved.
 
-При общем наборе каждая позиция за круг получает все разрешённые темы в случайном порядке. При индивидуальных ограничениях контроллер старается показать как можно больше разных тем и избежать повторов на каждом экране. Если доступно меньше пяти тем, некоторые повторяются. Оставьте хотя бы одну разрешённую тему для каждого незакреплённого экрана. Выбор сохраняется после перезапуска, пропущенные смены объединяются в одну. Назначения, настройки виджетов и расписание Gallery сохраняются. Сервер выбирает темы одновременно, а устройство принимает команды последовательно. Срочная панель сохраняет оформление до снятия предупреждения. Временная заставка уступает место актуальной теме при возврате. Циклы ресурсов и GitHub могут задержать обновление до окончания показа.
+The server selects themes together but the device receives commands sequentially. Urgent panels retain their theme until the alert clears. Screensavers return to the current theme. Resource and GitHub cycles can delay changes until playback finishes.
 
-Если включена подсветка по темам, контроллер выбирает один акцент из самой большой группы близких цветов пяти тем. Дневная ротация и индивидуальные темы в настройках виджетов приостанавливаются до отключения случайного режима. После отключения возвращаются сохранённые настройки, следующая ежедневная смена произойдёт в полночь, если она включена.
+With theme lighting enabled, the controller picks an accent from the largest cluster of similar colors. Random mode suspends daily rotation and individual widget themes. Disabling it restores saved settings and resumes daily changes at the next midnight if enabled.
 
-## Пакеты тем
-
-[Установка и обновление одной командой](theme-packages.md)
+See [Install and update theme packages](theme-packages.md).

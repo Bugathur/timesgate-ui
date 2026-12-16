@@ -1,21 +1,23 @@
-# Редактор оформлений и общие HTTP-источники
+# Composition editor and shared HTTP sources
 
-Встроенный плагин использует существующие сервер, SDK, хранение настроек и безопасную очередь TimesGate Controller. Композиции сохраняются в нативном формате `Draw/SendHttpItemList`.
+This built-in plugin uses the controller's server, SDK, settings store and device queue. Compositions use the native `Draw/SendHttpItemList` format.
 
-1. Выберите фон из визуальной библиотеки или загрузите изображение/GIF прямо в редакторе. Статические изображения преобразуются в GIF; анимации сохраняют кадры и интервалы. Любой декодированный GIF из библиотеки доступен как фон.
-2. Добавьте текст, часы, дату или HTTP-метрику. Выберите элемент в списке либо в предпросмотре. Свойства сгруппированы по содержимому, оформлению и расположению. Для перемещения используйте мышь, касание или стрелки; с Shift шаг составляет 8 пикселей.
-3. Для метрики выберите общий источник либо создайте новый из свойств элемента: он будет назначен автоматически. Адрес, поле JSON-ответа и формат `{value}` настраиваются отдельно. Заголовки и query-параметры вводятся строками ключ/значение. Секреты остаются на сервере.
-4. Назовите оформление и нажмите «Сохранить». Названия могут быть русскими. Выберите экран 1–5 и нажмите «Показать на экране». Сохранение не отправляет команды устройству.
-5. В разделе «Импорт, экспорт и JSON» доступны копирование, удаление, импорт нативного JSON, экспорт и переносимый пакет с локальным фоном. «Сохранить копию» сразу сохраняет отдельное оформление.
+1. Choose any decoded GIF from the library or upload an image or GIF in the editor. Static images become GIFs. Animations retain their frames and timing.
+2. Add text, a clock, a date or an HTTP metric. Select an item in the list or preview to edit its content, appearance and position. Drag with a mouse or touch, or use the arrow keys. Hold Shift for eight-pixel steps.
+3. For a metric, select a shared source or create one from the item properties. Saving a new source assigns it automatically. Set the URL, JSON response field and `{value}` format separately. Enter headers and query parameters as key/value rows. Secrets stay on the server.
+4. Name the composition and click **Save**. Names can include Cyrillic characters. Select screen 1–5 and click **Show on screen** to send it. Saving alone sends no device commands.
+5. Open **Import, export and JSON** to copy, delete, import native JSON, export or create a portable bundle with a local background. **Save a copy** creates a separate saved composition immediately.
 
-Предпросмотр обновляется при редактировании, а значения метрик — при смене источника. Текст приблизительно отображается браузерным шрифтом; на устройстве используется оригинальный ID шрифта Divoom. GIF-фон воспроизводится в предпросмотре без передачи кадров часам.
+Edits update the preview; changing sources refreshes metric values. Browser text is approximate. The device uses the original Divoom font ID. GIF backgrounds animate locally in the preview.
 
-Можно удалить все текстовые элементы и оставить один фон. При показе такого оформления используется существующий `Device/PlayGif`, поскольку `Draw/SendHttpItemList` требует хотя бы один элемент. Сохранённое описание остаётся нативным JSON с пустым `ItemList`; оно представляет оформление только из фона, а не пакет для прямого вызова `SendHttpItemList`. При добавлении элементов вновь используется `Draw/SendHttpItemList`. Пустые частичные обновления не принимаются.
+## Updates and portability
 
-При изменении отдельных элементов существующей композиции отправляются только изменённые `TextId` с `NewFlag: 0`. Удаление элементов или смена фона требует полной замены. Изменение значений метрик не переотправляет композицию. Часы получают значения через HTTP самостоятельно.
+With no text items, the controller uses `Device/PlayGif` because `Draw/SendHttpItemList` requires an item. The saved native document has an empty `ItemList` and represents a background, not a directly sendable item list. Adding items restores `Draw/SendHttpItemList`. Empty partial updates are rejected.
 
-Интервал источника задаётся в UI в секундах, в SDK/JSON — в миллисекундах (минимум 1000). `update_time` элемента — отдельный интервал опроса часами в секундах. Серверный опрос работает без браузера; одинаковые запросы переиспользуются, ошибки откладывают повторную попытку минимум на 10 секунд.
+Incremental changes send modified `TextId` values with `NewFlag: 0`. Deletions and background changes require full replacement. The device fetches metric values itself over HTTP, so changing a value does not resend the composition.
 
-Пакет с фоном включает байты локального GIF и при импорте восстанавливает его с новым `TG_RESOURCE_BASE_URL`. Внешние ссылки сохраняются. Настройки общих источников и их секреты в пакет не включаются: на другом сервере их необходимо настроить отдельно.
+The source interval uses seconds in the UI and milliseconds in the SDK/JSON (minimum 1000). Each item's `update_time` is a separate device polling interval in seconds. Server polling continues with the browser closed, shares identical requests and waits at least ten seconds after failures.
 
-Другие плагины могут использовать `await tg.sources.value('source-id')` для получения форматированного значения из общего кеша. Существующие `render()`, `poll`, Canvas, кадры и `tg.update()` сохранены.
+Bundles contain local GIF bytes. Import restores the background using the new `TG_RESOURCE_BASE_URL` and preserves external URLs. Reconfigure shared sources on the destination server: bundles exclude their settings and secrets.
+
+Plugins can read formatted values from the shared cache with `await tg.sources.value('source-id')`. Existing `render()`, `poll`, Canvas, frames and `tg.update()` remain available.

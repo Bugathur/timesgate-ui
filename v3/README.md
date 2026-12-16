@@ -1,6 +1,6 @@
-# Times Gate V3 · лаборатория
+# Times Gate V3 lab
 
-Из корня timesgate-ui с установленными зависимостями Node, Chrome для V2 и системными DejaVu Sans/Serif (включая Condensed).
+Start in the repository root with Node dependencies installed, Chrome for V2 baselines and system DejaVu Sans and Serif fonts, including Condensed variants.
 
 ```bash
 python3 -m venv /tmp/v3env
@@ -14,14 +14,32 @@ bash v3/build.sh
 python v3/stats.py
 ```
 
-build.sh запускает до 10 процессов. Для слабой машины уменьшить -P и размеры пулов finish/gallery. Выход в /tmp/tg-v3, временные демонстрационные данные в /tmp/d. Открыть index.html локально. Для одного мира из v3 выполнить node data.cjs > /tmp/d, затем python run.py 2 active error art и python check.py 2. Индексы по concepts.md. Время t в циклах по 5 секунд. Для локального ввода структуры public/theme-demo.js используйте node data.cjs --stdin 0 и передайте соответствующий элемент результата в render.frame(i,w,d,t). В самих сценах отсутствует выбор демонстрационных данных. Программные модули только из встроенного списка. Не подключать к загрузчику пакетов.
+`build.sh` starts up to ten processes. On smaller machines reduce `-P` and the `finish` and `gallery` pool sizes. Output goes to `/tmp/tg-v3` and temporary demo data to `/tmp/d`. Open `/tmp/tg-v3/index.html` locally.
 
-Девять независимых функций art. На входе полная модель одной страницы. На выходе RGB24. history строит цепь из 14 проб справа налево по возрасту с белой меткой у свежей пробы. В art остаются предметы истории, исключаются подписи и часы. В ink остаются история и знаки на чёрном. relief строит рельеф по расстоянию до границы маски, применяет градиент высоты и тень. В normal.gif каналы высота и две производные. Нет Canvas в V3. Сырые PNG оставлены для воспроизводимости. pilot.png содержит 4×4 позы, остальные PNG по 2×2 объекта. Они получены встроенной генерацией изображений при разработке. Генерация этих исходных рисунков не детерминирована.
+For a single world, run these commands from `v3/` using the index in [concepts.md](concepts.md):
 
-В stats.csv размеры архивов относятся к исходным модулям одного мира с общими файлами без зависимостей и dashboard/duration. Архивы не являются пакетами для установки. В checkN/report.json время importMs отдельно от cold.totalMs, которое включает отрисовку одного цикла и кодирование трёх повторов. Ротации повторяют кэшированные RGB-кадры. PSNR сравнивает выбранные кадры с декодированными, пропуски во времени не учитывает. Измерения при параллельной работе. В checkN/fixtures.png строки идут по fixtures, isolation.png по isolation, столбцы исходный, изменённый и абсолютная разница ×3. passes.png содержит ink, art, full и три фазы art. Матрицы повторно квантуются для совместного просмотра. Для оценки палитры используйте отдельные GIF.
+```sh
+node data.cjs > /tmp/d
+python run.py 2 active error art
+python check.py 2
+```
 
-## Встроенная типографика Uptime и Resources
+Time `t` is measured in five-second cycles. To supply local input following `public/theme-demo.js`, use `node data.cjs --stdin 0` and pass the relevant result to `render.frame(i,w,d,t)`. Scenes do not select demo data. Only built-in modules are allowed. Keep them separate from the package loader.
 
-В render.frame эти два экрана передаются до вызова общего label в optics.py (0, 6), sculpt.py (1, 3, 8), printworld.py (2, 4, 7) или ritual.py (5). Координаты глифов, проекция истории, освещение и носители чисел определяются здесь. Старый history.py больше не участвует в отрисовке. В режиме ink видны маски знаков, в art сохраняются поверхности без надписей. Сравнение при смене имени в режиме art может дать одинаковые кадры.
+## Rendering passes
 
-Для повторения сравнения до изменений сохранить старые файлы /tmp/tg-v3/?-active-[03].gif в /tmp/refit до запуска новой версии. Из v3 с активным venv выполнить python refit.py, затем python references.py (для него нужны ленты V2 в /tmp/old). Команда bash refresh.sh пересобирает измерения и общую галерею после точечной замены двух виджетов. При чистой сборке всей коллекции достаточно обычного build.sh. В архивах audit.py включаются зависимые модули из одной группы и их дополнительные PNG.
+Nine independent art functions accept a complete page model and return RGB24. History covers 14 samples, newest on the right with a white marker. The `art` pass retains history objects but omits labels and clocks. `ink` shows history and glyphs on black. `relief` uses distance to the mask boundary, a height gradient and a shadow. The channels in `normal.gif` represent height and two derivatives.
+
+V3 does not use Canvas. The raw PNGs preserve reproducibility: `pilot.png` contains a 4×4 pose sheet and the others contain 2×2 object sheets. The original artwork was generated during development using a nondeterministic image generator.
+
+## Measurements
+
+Archive sizes in `stats.csv` cover one world's source modules and shared files, excluding dependencies and `dashboard/duration`. These archives are not installable packages. In `checkN/report.json`, `importMs` is separate from `cold.totalMs`, which covers rendering one cycle and encoding three repeats. Rotations reuse cached RGB frames. PSNR compares selected frames with decoded output and does not measure timing gaps. Measurements were taken under parallel load.
+
+`checkN/fixtures.png` and `isolation.png` follow the corresponding fixture and isolation lists. Columns show the original, modified image and absolute difference multiplied by three. `passes.png` shows ink, art, full output and three art phases. Grids are requantized for comparison. Inspect individual GIFs to assess palette quality.
+
+## Integrated typography for Uptime and Resources
+
+Before calling the shared label function, `render.frame` routes these widgets to `optics.py` (0, 6), `sculpt.py` (1, 3, 8), `printworld.py` (2, 4, 7) or `ritual.py` (5). These modules define glyph coordinates, history projection, lighting and surfaces carrying numbers. The old `history.py` is no longer involved. `ink` shows glyph masks. `art` retains unlabeled surfaces, so changing a name can yield identical art frames.
+
+To reproduce a before-and-after comparison, save the previous `/tmp/tg-v3/?-active-[03].gif` files in `/tmp/refit` before running the new version. From `v3/` with the virtual environment active, run `python refit.py` and `python references.py`. The latter requires V2 strips in `/tmp/old`. Run `bash refresh.sh` to rebuild measurements and the gallery after replacing just those widgets. Use `build.sh` for a clean full build. Archives made by `audit.py` include dependent modules in the same group and their additional PNGs.

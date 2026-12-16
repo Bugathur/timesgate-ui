@@ -1,11 +1,17 @@
-Отбор по силуэту, масштабу и способу движения относительно 77 тем. В порядке uptime / paseo / calendar / resources / github. В скобках отвергнутая альтернатива ресурсов.
-0 Хронолит — тоннели, резонаторы, хром, гравитационная линза (не пять колец), сшивка пространства.
-1 Карьер — забои, машины, жерло, бурение (не вагонетки), дробление и сплав.
-2 Радиовахта — радиолинии, пилоты, эфир, авария в кабине (не щиток), отправка и приём.
-3 Левиафан — позвонки, пасти, внутренности, рост скелета (не яйца), сращивание.
-4 Мирабель — висячие сады, воздушные острова, рассвет, водопад (не цветы), образование материка.
-5 Синод — свечи, жрецы, затмение, ритуал (не пять масок), вызов духа.
-6 Пелена — нити, ткачи, ткань, натяжение полотна (не катушки), переплетение.
-7 Ксилография — стаи, вихри, горы, тектоника (не пики), дельта.
-8 Кварц — грани, друзы, раскол, кристаллизация (не столбцы), двойникование.
-Отсев из-за пересечений с каталогом или между собой: орбитальный поезд, китобой, почта, песчаный парусник, террариум, автомат лапши, подземный джаз, сад мотыльков, снежный маяк, подводный монастырь, город-зонт, гонка комет, бумажный дракон, чернильный кальмар, фабрика шаров.
+# V3 scene concepts
+
+The selection compares silhouette and motion against 77 existing themes. Each row lists Uptime, Paseo, Calendar, Resources and GitHub in that order. Parentheses identify rejected alternatives for Resources.
+
+| Index | World | Uptime | Paseo | Calendar | Resources | GitHub |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | Chronolith | Tunnels | Resonators | Chrome | Gravitational lens (not five rings) | Stitching space |
+| 1 | Quarry | Mine faces | Machinery | Crater | Drilling (not mine carts) | Crushing and smelting |
+| 2 | Radio Watch | Radio links | Pilots | Airwaves | Cockpit emergency (not a control panel) | Transmission and reception |
+| 3 | Leviathan | Vertebrae | Jaws | Internal organs | Skeletal growth (not eggs) | Fusion |
+| 4 | Mirabelle | Hanging gardens | Floating islands | Sunrise | Waterfall (not flowers) | Continent formation |
+| 5 | Synod | Candles | Priests | Eclipse | Ritual (not five masks) | Summoning a spirit |
+| 6 | Veil | Threads | Weavers | Fabric | Fabric tension (not spools) | Interlacing |
+| 7 | Woodcut | Flocks | Vortices | Mountains | Tectonics (not peaks) | Delta |
+| 8 | Quartz | Facets | Crystal clusters | Fracture | Crystal growth (not bars) | Twinning |
+
+Ideas dropped because they overlapped existing themes or one another: orbital train, whaler, mail, sand sail, terrarium, noodle machine, underground jazz, moth garden, snow beacon, underwater monastery, umbrella city, comet race, paper dragon, ink squid and balloon factory.

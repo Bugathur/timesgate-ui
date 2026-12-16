@@ -21,7 +21,7 @@ Keep device output disabled during setup. Bind only to a trusted private LAN add
 
 The controller sends one request at a time per device, with a minimum gap of 1000 ms. After a network failure it discards pending commands and checks the connection after 5, 10, 20, 30 and then every 60 seconds. Once connected, it refreshes automatic screens before updating the lighting. Use a DHCP reservation to keep the device address stable.
 
-Open **Устройство → Отправка на устройство** to check connection status, retry immediately or pause output. A manual pause survives restarts. Select **Возобновить** to resume.
+Open **Device → Device output** to check connection status, retry immediately or pause output. A manual pause survives restarts. Select **Resume** to continue.
 
 ## Independent screens
 
@@ -35,19 +35,19 @@ HTTP source fields: url, method, headers, query, dotted JSON path, interval (mil
 
 See [Divoom Gallery](gallery.md) for servoom dependencies, library persistence, account connection, media SDK and resource reuse.
 
-## Русский интерфейс и настройка панелей
+## Set up a composition and assign panels
 
-Основной путь: **Контент → Библиотека и каталог Divoom → загрузить файл или открыть каталог → Выбрать фоном → Редактор оформлений**. Загруженные изображения и GIF сразу появляются в библиотеке; обновлять список вручную не нужно. Все декодированные GIF доступны как фон, включая графические ресурсы циферблатов. Уже нарисованный текст остаётся частью изображения.
+Open **Content → Divoom library and catalog**, upload a file or browse the catalog, then choose **Use as background** to open the composition editor. Uploaded images and GIFs appear immediately. Any decoded GIF, including clock face artwork, can serve as a background. Text baked into the image remains part of it.
 
-В редакторе слева находятся элементы и фон, в центре — предпросмотр, справа — свойства выбранного элемента. Текст можно перетаскивать мышью или перемещать стрелками (Shift — шаг 8 пикселей). Предпросмотр обновляется при редактировании; значения HTTP-метрик подгружаются при выборе источника. Нативные шрифты на устройстве могут отличаться от приблизительного браузерного отображения.
+The editor shows items and the background on the left, a live preview in the center and selected item properties on the right. Drag text or use the arrow keys (Shift moves eight pixels). Choosing an HTTP source loads its value. Native fonts may look different on the device.
 
-Для метрики выберите **Что показывать → Метрика из HTTP**. Можно выбрать существующий источник или настроить новый прямо из элемента: после сохранения он будет назначен автоматически. Обычные настройки — адрес API, поле ответа, интервал в секундах и формат `{value}`. Заголовки и параметры вводятся отдельными строками; метод и тело запроса находятся в дополнительных настройках. Внутренние идентификаторы генерируются автоматически, названия оформлений и источников могут быть русскими.
+Under **What to display → HTTP metric**, choose an existing source or create one from the item. Saving a new source assigns it automatically. Set the API URL, response field, interval in seconds and `{value}` format. Enter headers and parameters on separate rows. Advanced settings include the request method and body. IDs are generated automatically; composition and source names support Cyrillic.
 
-**Сохранить** сохраняет оформление на сервере. **Показать на экране** отправляет его только на выбранный экран. Копирование, импорт, экспорт и нативный JSON находятся в раскрываемом разделе. Если все элементы удалены, на выбранном экране останется только фон.
+**Save** stores the composition on the server. **Show on screen** sends it only to the selected screen. Expand the import and export section to copy a composition or access native JSON. Remove all items to show just the background.
 
-В панели плагина выберите экраны и нажмите **Назначить и обновлять**. Новый плагин по умолчанию выбирает один экран. Предпросмотр доступен в самой панели. Разовый показ, интервалы отправки/перерисовки и автоматическое обновление доступны в дополнительных настройках. Закрытие страницы не останавливает серверные обновления.
+In the plugin panel, select screens and click **Assign and update**. A new plugin selects one screen by default. Preview it in the panel. Advanced options include one-time display, send and redraw intervals and automatic updates. Updates continue after the page closes.
 
-Настройка LAN-адреса ресурсов также доступна в Web UI: «Устройство → Адрес ресурсов для часов». Она сохраняется в `data/resource-settings.json`, имеет приоритет над `TG_RESOURCE_BASE_URL` и переживает перезапуск. Изменение используется новыми назначениями; абсолютные адреса уже сохранённых оформлений автоматически не переписываются.
+Set the LAN resource address under **Device → Resource address for the device**. The setting persists in `data/resource-settings.json` and overrides `TG_RESOURCE_BASE_URL`. It applies to new assignments. Existing absolute URLs in saved compositions are not rewritten.
 
 ### Times Gate 2 native text IDs and explicit apply
 
@@ -66,41 +66,20 @@ the background in the controller's preview. Device-side polling of DispData valu
 does not resubmit the composition. Raw device commands and Hardware 400 transport
 are unchanged.
 
-## Редактор и выбор содержимого
+## Editor and content picker
 
-Редактор использует единый визуальный выбор графики: локальная библиотека, каталог
-Divoom, загрузка файла или импорт HTTP/HTTPS-ссылки. Все четыре способа возвращают
-ресурс в текущий элемент; выбор и отмена не меняют раздел навигации и не отправляют
-команды часам. Такой же выбор применяется для трёх состояний плагина анимаций.
+Choose graphics from the local library, Divoom catalog, a file upload or an HTTP/HTTPS URL. All four routes return the asset to the current item. Selecting or canceling keeps the current section open and sends no device commands. The animation plugin uses the same picker for all three states.
 
-В редакторе доступны отмена и повтор правок (включая удаление и перемещение).
-История ограничена текущим открытым оформлением. Сохранение оформления и сохранение
-источника разделены; при создании источника из элемента или плагина после сохранения
-он привязывается к инициатору. Проверка HTTP API позволяет выбрать поле ответа и
-сразу увидеть отформатированное значение. После изменения запроса прежний образец
-сбрасывается. Параметры авторизации по-прежнему остаются на сервере.
+Undo and redo cover moves and deletions within the open composition. Save sources separately from compositions. A source created from an item or plugin is assigned back to it when saved. Test an HTTP request to select a response field and preview its formatted value. Editing the request clears the old sample. Authentication settings stay on the server.
 
-Каталог шрифтов и исходные файлы кэшируются в `data/fonts` (постоянный Docker volume).
-Образцы строятся из оригинальных битовых матриц Divoom; графические контейнеры
-разбирает существующий servoom. Формат матриц сверён с официальным
-[Divoom timesgate_dail_tool](https://github.com/DivoomDevelop/timesgate_dail_tool).
-Один компонент рисует текст и в редакторе, и на пяти плитках главного экрана.
-В выборе шрифта показывается текущий текст; недостающие символы и недоступные
-файлы исключают подтверждение неподходящего варианта. Для анимированных шрифтов
-образец показывает первый кадр с соответствующей подписью. Браузерная прокрутка
-показывает направление и размещение; её скорость не является измерением прошивки.
-Погода и другие данные, которые известны только устройству, не подменяются текстом
-с названием типа.
+### Fonts and previews
 
-Навигация сохраняет историю URL: кнопка браузера «Назад» возвращает предыдущий
-раздел. Опрос состояния не пересоздаёт кнопки выбранного экрана и не сбрасывает фокус.
-Выбор плагина для экрана отделён от администрирования плагинов. Каталог циферблатов,
-открытый с одного экрана, начинает с вариантов для одного экрана.
+The font catalog and source files are cached in `data/fonts` on persistent storage. Previews use original Divoom bitmap matrices. Servoom decodes the graphics containers. The matrix format was checked against the official [Divoom timesgate_dail_tool](https://github.com/DivoomDevelop/timesgate_dail_tool).
 
-Пользовательские сцены сохраняют доступные назначения всех пяти экранов, включая
-нативные оформления, ресурсы библиотеки, циферблаты и плагины. Перед сохранением
-показан состав и экраны, которые не удаётся восстановить (например, сырая отправка
-без исходного ресурса). Сцены по-прежнему хранятся в браузере; это явно указано при
-сохранении. Чтение формата времени/температуры отображает значение только при наличии
-соответствующих полей в ответе устройства; один успешный ответ без полей не выдаётся
-за прочитанные настройки.
+The editor and five home tiles share a text renderer. The font picker previews your text and blocks confirmation if glyphs or files are missing. Animated fonts show a labeled first frame. Browser scrolling illustrates direction and placement, not firmware speed. Device-only values such as weather are not replaced with the field type name.
+
+### Navigation and saved scenes
+
+The browser Back button returns to the previous section. Status polling preserves the selected screen's controls and focus. Choosing a plugin for a screen is separate from plugin administration. Opening the clock catalog from a single screen starts with single-screen options.
+
+Custom scenes capture restorable assignments across all five screens, including native compositions, library assets, clock faces and plugins. Before saving, review the list for screens that cannot be restored, such as a raw send without its original asset. Scenes are saved in the browser. Time and temperature formats appear only when the device response includes the corresponding fields.

@@ -1,22 +1,28 @@
 # Shader Lab
 
-Лаборатория работает отдельно от очереди устройства. Для горячей установки сцен см. docs/theme-packages.md и каталоги themes/fjord, themes/pelagia, themes/umbra. Входом служат модели виджетов из public/theme-demo.js. Данные не отправляются в сеть. В пакеты тем не добавлена возможность исполнения произвольного GLSL.
+The lab uses widget models from `public/theme-demo.js` independently of the device queue. It sends no data over the network. For installation, see [theme packages](../docs/theme-packages.md) and `themes/fjord`, `themes/pelagia`, `themes/umbra`. The controller does not execute arbitrary package GLSL.
 
-Из корня timesgate-ui соберите автономный HTML для браузера с WebGL 2.
+From the repository root, build a standalone HTML file for a WebGL 2 browser:
 
-    node hybrid/preview.cjs /tmp/tg-light --html
+```sh
+node hybrid/preview.cjs /tmp/tg-light --html
+```
 
-Откройте /tmp/tg-light/lab.html. Сравнить сцены можно при одинаковой фазе, на паузе, с данными и без них. По умолчанию браузер использует частоту обновления экрана. Методы hybrid(canvas, sources) и возвращаемый draw(name, id, slide, phase, show) принимают доверенные исходники и модель одной страницы. Фаза задаётся долей пятисекундного цикла. Общий фрагментный шейдер common.glsl соединяется с функцией scene каждой темы. WebGL рисует фон, Canvas 2D накладывает читаемые подписи.
+Open `/tmp/tg-light/lab.html` to compare scenes at the same phase, paused or in motion, with or without data. Playback defaults to the display refresh rate. `hybrid(canvas, sources)` takes trusted sources and returns `draw(name, id, slide, phase, show)` for a single page. Phase is a fraction of a five-second cycle. The shared `common.glsl` fragment shader combines with each theme's `scene` function. WebGL draws the background and Canvas 2D adds labels.
 
-Для экспорта установите Chrome и выполните `npm ci`, затем `npm install --no-save puppeteer-core@24` из корня репозитория. Путь к Chrome задаётся переменной `CHROME`. В режиме экспорта разрешён программный SwiftShader. Используйте только доверенный локальный код.
+## Export
 
-    node hybrid/preview.cjs /tmp/tg-light --check
-    node hybrid/preview.cjs /tmp/tg-light
-    node -p "JSON.stringify(require('./public/theme-demo')('active')['host-resources'])" > /tmp/hosts.json
-    node hybrid/preview.cjs /tmp/tg-light --render fjord host-resources /tmp/hosts.json
+Install Chrome, then run `npm ci` and `npm install --no-save puppeteer-core@24` from the repository root. Set `CHROME` to override the executable path. Export allows software rendering via SwiftShader. Use trusted local code only.
 
-Проверка создаёт три PNG-сетки по 15 сочетаний. Полный запуск также создаёт GIF каждой сцены на первом слайде и две сравнительные ленты. Отдельные GIF проходят через dashboard/motion-gif.js. Ленты используют собственную палитру на кадр и предназначены для просмотра. Режим --render принимает fjord, pelagia или umbra, идентификатор виджета и JSON модели. Поддерживаются одна страница либо до трёх слайдов с длительностью 15 или 20 секунд. Частота 33 FPS сохраняется на всей ротации.
+```sh
+node hybrid/preview.cjs /tmp/tg-light --check
+node hybrid/preview.cjs /tmp/tg-light
+node -p "JSON.stringify(require('./public/theme-demo')('active')['host-resources'])" > /tmp/hosts.json
+node hybrid/preview.cjs /tmp/tg-light --render fjord host-resources /tmp/hosts.json
+```
 
-## Типографика
+`--check` creates three PNG grids of 15 combinations each. The full run also creates first-page GIFs for each scene and two comparison strips. Individual GIFs use `dashboard/motion-gif.js`; preview strips use per-frame palettes. `--render` accepts `fjord`, `pelagia` or `umbra`, a widget ID and model JSON. Supply one page or up to three slides of 15 or 20 seconds each. Rotation keeps 33 FPS throughout.
 
-Встроенные начертания Oswald 600 (fjord), Comfortaa 700 (pelagia) и Exo 2 700 (umbra) поставляются в fonts/ по SIL OFL 1.1. Источники WOFF2 — @fontsource/oswald 5.3.1, @fontsource/comfortaa 5.3.1 и @fontsource/exo-2 5.3.1. Сборка включает обе части каждого шрифта (латиница и кириллица) и лицензии в автономный HTML. Загрузки из сети при просмотре нет. Дождитесь window.ready перед отрисовкой. Оформление данных находится в type.js. Дополнительная лента zoom.gif показывает результат при двукратном увеличении без сглаживания.
+## Typography
+
+`fonts/` includes Oswald 600 (fjord), Comfortaa 700 (pelagia) and Exo 2 700 (umbra) under SIL OFL 1.1. WOFF2 sources are `@fontsource/oswald`, `@fontsource/comfortaa` and `@fontsource/exo-2`, version 5.3.1. The standalone HTML embeds Latin and Cyrillic subsets and licenses for offline use. Wait for `window.ready` before drawing. See `type.js` for data styling and `zoom.gif` for a 2× preview without smoothing.

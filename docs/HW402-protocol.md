@@ -1,164 +1,186 @@
-# Times Gate HW402 — наблюдения по Divoom Android 3.8.50
+# Times Gate HW402 — Divoom Android 3.8.50 protocol notes
 
-Источник: APK `com.divoom.Divoom` с APKPure, SHA-256 `a38e0d7418126352c7f884bae1cd78da05abf136511e1cd3ff149693ddaa5e88`. Имена обфусцированных классов относятся к JADX 1.5.3. Это наблюдения по конкретной версии, не спецификация производителя.
+Source: `com.divoom.Divoom` APK from APKPure, SHA-256 `a38e0d7418126352c7f884bae1cd78da05abf136511e1cd3ff149693ddaa5e88`. Obfuscated class names refer to JADX 1.5.3. These are observations from one app version, not a manufacturer specification. HW402 is a hardware revision; the firmware version is unknown.
 
-## С чего начать
+## Choosing a command
 
-Пять экранов по 128×128. **Видели** = человек подтвердил изображение на HW402. **Ответ** = получен ответ API, видимый эффект не установлен. **Контроллер** = пример из `timesgate-ui`, не отдельная аппаратная проверка. **APK** = Android умеет сформировать пакет, поддержка именно этой прошивкой не доказана.
+The device has five 128×128 screens. **Observed** means a person confirmed the image on HW402. **Response** means an API response without confirmed visual output. **Controller** means an example from `timesgate-ui` without a separate hardware test. **APK** means the Android app can construct the packet but firmware support is unconfirmed.
 
-| Задача | Как решать | Что известно |
-|---|---|---|
-| Свой дизайн с любыми шрифтами, графиками и длинным циклом | `Device/PlayGif`, URL на готовый GIF | Видели и воспроизведение, и зависания Loading. Нет гарантии для произвольного файла |
-| Статус, предупреждение, короткий цикл без файлового сервера | `Draw/SendHttpGif`, один JPEG на запрос | Видели статичный кадр и два чередующихся кадра. Не поток в 33 FPS |
-| Загрузить несколько JPEG одним запросом без обратного GET | `/upload` + `Draw/PixelLocalHttp`, тип 31 | На экранах 2, 3 и 4 подтверждено мигание двух кадров. После теста 165 кадров устройство ушло в переподключение |
-| Сохранить исходные байты GIF и убрать обратный GET | `/upload` + `Draw/PixelLocalHttp`, тип 43 | HTTP 200, ReturnCode 0, но при проверке вращался Loading вместо анимации |
-| Обновлять цифры поверх неизменного фона | `Draw/SendHttpItemList`, изменять `TextId` либо опрашивать HTTP | Контроллер. Шрифты и размещение зависят от прошивки |
-| Встроенные часы без серверного рендера | `Channel/SetClockSelectId` | Видели; возможна смена всех пяти экранов |
-| Оповещения без замены картинки | `Channel/SetRGBInfo` | Контроллер; подсветка работала даже при Loading |
-| Узнать, отрисован ли кадр, прочитать RAM, лог декодера, очистить кэш GIF | Подтверждённой команды нет | Успех HTTP и `ReturnCode:0` не подтверждают изображение |
+| Goal | Method | Evidence |
+| --- | --- | --- |
+| Custom fonts, charts or long loops | `Device/PlayGif` with a GIF URL | Observed playback and stalls at Loading. Results vary by file. |
+| Status, alert or short loop without a file server | `Draw/SendHttpGif`, one JPEG per request | Observed static and alternating frames. This is not a 33 FPS stream. |
+| Multiple JPEGs in one request without a device GET | `/upload` + `Draw/PixelLocalHttp`, type 31 | Observed two-frame loops on screens 2–4. A 165-frame test triggered reconnection. |
+| Original GIF bytes without a device GET | `/upload` + `Draw/PixelLocalHttp`, type 43 | HTTP 200, ReturnCode 0, but a rotating Loading indicator instead of playback. |
+| Update values over a fixed background | `Draw/SendHttpItemList`, change `TextId` items or poll HTTP | Controller. Fonts and placement depend on firmware. |
+| Built-in clock without server rendering | `Channel/SetClockSelectId` | Observed. May change all five screens. |
+| Alert without replacing the image | `Channel/SetRGBInfo` | Controller. Lighting worked even during Loading. |
+| Confirm rendering, read RAM or decoder logs, clear GIF cache | No confirmed command | HTTP success and `ReturnCode:0` do not confirm display. |
 
-## Как отправлять
+## Sending commands
 
-В `timesgate-ui` использовать очередь `device-transport.js` через движок. Пример для объекта `Unit` в backend: `await unit.rawSend({Command:'Channel/GetClockInfo'})`. Команды запускают последовательно, пауза очереди — не менее секунды после завершения. Не запускать независимого отправителя параллельно с контроллером. `/upload` требует отдельной поддержки multipart внутри той же очереди: обычный `rawSend` сериализует JSON и сам путь не переключает.
+Use the engine's `device-transport.js` queue. For example, on a backend `Unit`, call `await unit.rawSend({Command:'Channel/GetClockInfo'})`. Send sequentially, with at least one second between completion and the next command. Avoid running an independent sender alongside the controller. Multipart `/upload` requests need dedicated handling in the same queue. Ordinary `rawSend` serializes JSON and does not change endpoints.
 
-На проводе для HW402: `POST http://<часы>:9000/divoom_api`, `Content-Type: application/json`. Например, `{"Command":"Channel/GetClockInfo","DeviceId":123,"LocalToken":456}`. Числа условные. Android добавляет DeviceId, локальный клиент подставляет LocalToken из настроек. Ниже приведены полезные поля без идентификаторов. Не путать с `:80/post` прежних моделей.
+HW402 uses `POST http://<device>:9000/divoom_api` with `Content-Type: application/json`, unlike older models using `:80/post`. Example with placeholder numbers: `{"Command":"Channel/GetClockInfo","DeviceId":123,"LocalToken":456}`. Android adds `DeviceId`; the local client reads `LocalToken` from settings. Most examples below omit identifiers.
 
-Экран №3 слева = индекс `2`. **Имена и типы полей зависят от команды**: у PlayGif и SendHttpGif это `LcdArray:[0,0,1,0,0]`, у нативной формы и циферблата `LcdIndex:2`, у PixelLocalHttp `LcdIndex:[0,0,1,0,0]`. Единица отмечает выбранную панель. Маска не гарантирует, что общий режим других экранов сохранится.
+The third screen from the left has index `2`. **Field names and types depend on the command.** `PlayGif` and `SendHttpGif` use `LcdArray:[0,0,1,0,0]`. Native compositions and clocks use `LcdIndex:2`. `PixelLocalHttp` uses `LcdIndex:[0,0,1,0,0]`. A `1` selects a panel. A mask does not guarantee that the other screens retain their shared mode.
 
-## Примеры отображения
+## Display examples
 
-### Готовый GIF по URL — видели
+### GIF by URL — observed
 
 ```json
 {"Command":"Device/PlayGif","LcdArray":[0,0,1,0,0],"FileName":["http://server.lan:8080/preview.gif?v=7"]}
 ```
 
-Заменить URL на доступный самим часам по LAN, не localhost. `FileName` — массив, даже для одного файла. Сначала часы отвечают на команду, затем запрашивают файл. Держать версию файла неизменной до конца загрузки; очередь ждёт подтверждения передачи (по умолчанию до 60 с). И короткий путь, и query-параметры работали. Нет установленного предела размера, количества кадров или накопленного трафика. Даже 891 байт при 1 FPS иногда давали Loading. На другом экране прежний цикл мог продолжаться.
+Use a URL the device can reach over the LAN, not localhost. `FileName` is an array even for one file. The device acknowledges the command before requesting the file. Keep that version available unchanged until delivery completes. The queue waits for confirmation for up to 60 seconds by default. Both short paths and query parameters worked. No size, frame-count or cumulative traffic limit was established. Even an 891-byte file at 1 FPS sometimes produced Loading while another screen continued its previous loop.
 
-### JPEG или набор JPEG — видели
+### Single JPEG or JPEG sequence — observed
 
 ```json
-{"Command":"Draw/SendHttpGif","LcdArray":[0,0,1,0,0],"PicNum":2,"PicWidth":128,"PicOffset":0,"PicID":101,"PicSpeed":500,"PicData":"<base64 JPEG без data: префикса>"}
+{"Command":"Draw/SendHttpGif","LcdArray":[0,0,1,0,0],"PicNum":2,"PicWidth":128,"PicOffset":0,"PicID":101,"PicSpeed":500,"PicData":"<base64 JPEG without the data: prefix>"}
 ```
 
-Второй запрос: заменить `PicOffset` на 1 и `PicData` на второй кадр. Остальные поля те же. `PicSpeed` — интервал в мс. Для статики `PicNum:1`, `PicOffset:0`. Вместо 101 выделить следующий ID через движок, общий счётчик на устройство. `Draw/ResetHttpGifId` синхронизирует счётчик; это не подтверждённая очистка памяти. Лимит 40 кадров в контроллере не означает аппаратного лимита. См. `timesgate-ui/engine.js`, `nextPicId` и генератор `packet`.
+For the second request change `PicOffset` to 1 and `PicData` to the second frame. Keep the remaining fields identical. `PicSpeed` is in milliseconds. Use `PicNum:1`, `PicOffset:0` for a static image. Replace 101 with the next engine-allocated ID from the device-wide counter. `Draw/ResetHttpGifId` synchronizes the counter; it is not a confirmed memory flush. The controller's 40-frame limit for this path is not a proven hardware limit. See `nextPicId` and the `packet` generator in `engine.js`.
 
-### Фон и данные — контроллер
+### Background and data — controller
 
 ```json
 {"Command":"Draw/SendHttpItemList","LcdIndex":2,"NewFlag":1,"BackgroudGif":"http://server.lan:8080/bg.gif","ItemList":[{"TextId":2,"type":22,"x":0,"y":48,"font":4,"TextWidth":128,"Textheight":20,"dir":0,"speed":100,"align":3,"color":"#ffffff","TextString":"CPU 42%"}]}
 ```
 
-Сохранить написание `BackgroudGif` и `Textheight`. `NewFlag:1` заменяет композицию. Для CPU 47% отправить `NewFlag:0`, тот же индекс и полный изменённый элемент с тем же `TextId`, без повторной отправки фона. Удаление элемента или замена фона — полная композиция. Пустая форма в редакторе фактически вызывает PlayGif. Для самостоятельного опроса выбрать «HTTP-метрика» в `plugins/native`, указать источник, поле JSON, шаблон `{value}` и `update_time` в секундах. Секреты источника остаются на сервере. Пример и экспорт готового JSON — `timesgate-ui/plugins/native/README.md` и `public/panel.js` внутри плагина.
+Keep the exact spellings `BackgroudGif` and `Textheight`. `NewFlag:1` replaces the composition. To change the reading to CPU 47%, send `NewFlag:0`, the same screen index and the complete changed item with the same `TextId`, omitting the background. Deleting an item or changing the background requires a full composition. An empty editor composition uses `PlayGif`.
 
-### Управление и встроенные режимы
+For device polling, choose **HTTP metric** in the [native editor](../plugins/native/README.md), select a source and JSON field, set the `{value}` template and specify `update_time` in seconds. Source secrets remain on the server. See `plugins/native/public/panel.js` for JSON export.
 
-Каждая строка — отдельный пример, не серия для запуска. Команды установки меняют состояние устройства.
+### Controls and built-in modes
 
-| Пример | Что делает и когда использовать |
-|---|---|
-| `{"Command":"Channel/SetClockSelectId","ClockId":581,"LcdIndex":1}` | Встроенный циферблат на второй панели. В опыте обновились все пять. Не сбрасывает гарантированно PlayGif |
-| `{"Command":"Channel/Set5LcdWholeClockId","ClockId":123}` | Общий дизайн. Вместо 123 нужен ID из каталога именно пятиэкранных дизайнов, `public/scenes.js` |
-| `{"Command":"Channel/SetBrightness","Brightness":30}` | Яркость экранов, контроллер ограничивает 0–100 |
-| `{"Command":"Channel/OnOffScreen","OnOff":0}` | Погасить экраны, 1 — включить. Не перезагрузка |
-| `{"Command":"Channel/GetRGBInfo"}` | Прочитать состояние подсветки. Для изменения брать полный профиль из `engine.js` → `Channel/SetRGBInfo`, задавать `SelectLightIndex`, `OnOff`, `Brightness`, `Color`, `ColorCycle` и параметры эффекта. Не путать с яркостью LCD |
-| `{"Command":"Tools/SetTimer","Minute":5,"Second":0,"Status":1}` | Запустить таймер на 5 минут. Контроллер останавливает его с тремя нулями |
-| `{"Command":"Tools/SetScoreBoard","RedScore":2,"BlueScore":1}` | Встроенное табло матча. Контроллер ограничивает каждое число диапазоном 0–999 |
+Each row is a separate example, not a sequence. Set commands change device state.
 
-## Маршрутизация
+| Example | Effect and usage |
+| --- | --- |
+| `{"Command":"Channel/SetClockSelectId","ClockId":581,"LcdIndex":1}` | Built-in clock on screen two. All five changed in one test. Does not reliably reset `PlayGif`. |
+| `{"Command":"Channel/Set5LcdWholeClockId","ClockId":123}` | Shared design. Replace 123 with an ID from the five-screen catalog in `public/scenes.js`. |
+| `{"Command":"Channel/SetBrightness","Brightness":30}` | LCD brightness. The controller limits it to 0–100. |
+| `{"Command":"Channel/OnOffScreen","OnOff":0}` | Turn displays off; 1 turns them on. This does not reboot the device. |
+| `{"Command":"Channel/GetRGBInfo"}` | Read lighting. To change it use the complete `Channel/SetRGBInfo` profile in `engine.js`, including `SelectLightIndex`, `OnOff`, `Brightness`, `Color`, `ColorCycle` and effect parameters. Separate from LCD brightness. |
+| `{"Command":"Tools/SetTimer","Minute":5,"Second":0,"Status":1}` | Start a five-minute timer. The controller stops it with three zeros. |
+| `{"Command":"Tools/SetScoreBoard","RedScore":2,"BlueScore":1}` | Built-in scoreboard. The controller limits each value to 0–999. |
 
-`http/BaseParams.java:187` и `http/HttpCommand.java:686`: `postRx` не означает локальный HTTP. Для `DeviceAndServerCmd` выбирается локальный HTTP, MQTT либо сервер с учётом подключения и forcePostServer. `ForceDeviceHttp` отдельно содержит Photo/GetPhotoList и Photo/TestLocal. `OkHttpUtils.postLocalDevice` отправляет JSON на `:9000/divoom_api` с `DeviceId` и `LocalToken` текущего устройства. Не сохранять токен в диагностических логах.
+## Android routing
 
-- `Device/SetLog`: AboutTestFragment.R2 передаёт Flag. Не входит в список локальных команд. Получение логов прошивки этим вызовом не подтверждено.
-- `Channel/Get5LcdInfoV2`: WifiChannelLcdModel, BaseChannelRequest (ClockId, Language, LcdIndependence, LcdIndex, PageIndex, ParentClockId, ParentItemId). Ответ содержит ChannelType, ClockId, LcdIndependence, список экранов. Как и Device/GetUpdateInfo и Device/GetFileVersion, отсутствует в списке локального HTTP.
-- `Channel/CleanCustom`, `Channel/ResetClock` перечислены в ServerAndBlueCommand. Не тестировались.
-- `Device/GetStorageStatus`: DeviceStorageStatusHelper.request проверяет поддержку до запроса. Для Lcd5Wifi и Lcd5Wifi_5G в DeviceFunction.java:1337–1372 флаг f16485E0 не включается. Модель ответа содержит Full. clearCache сбрасывает только данные приложения.
-- `Draw/NeedLocalData` обрабатывается в MqttService. DrawingRequest (SendLocal) содержит ImageData, ImageFlag, Offset, TotalLen; SendRemote ссылается на FileId. Оба отсутствуют в списке локального JSON. Draw/SetInfo, Draw/SetSpeedMode, Draw/ExitSync, Draw/SendByLcdIndex в нём есть. Не проверены на устройстве.
+In `http/BaseParams.java:187` and `http/HttpCommand.java:686`, `postRx` does not imply local HTTP. `DeviceAndServerCmd` selects local HTTP, MQTT or a server based on connectivity and `forcePostServer`. `ForceDeviceHttp` separately lists `Photo/GetPhotoList` and `Photo/TestLocal`. `OkHttpUtils.postLocalDevice` posts JSON to `:9000/divoom_api` with the current device's `DeviceId` and `LocalToken`. Keep the token out of diagnostic logs.
 
-### Команды редактора Android — APK, не проверены на часах
+- `Device/SetLog`: `AboutTestFragment.R2` sends `Flag`. It is not listed as a local command. Firmware log retrieval is unconfirmed.
+- `Channel/Get5LcdInfoV2`: `WifiChannelLcdModel`, `BaseChannelRequest` (`ClockId`, `Language`, `LcdIndependence`, `LcdIndex`, `PageIndex`, `ParentClockId`, `ParentItemId`). Responses include `ChannelType`, `ClockId`, `LcdIndependence` and a screen list. Like `Device/GetUpdateInfo` and `Device/GetFileVersion`, it is absent from the local HTTP list.
+- `Channel/CleanCustom` and `Channel/ResetClock` appear in `ServerAndBlueCommand`. Untested.
+- `Device/GetStorageStatus`: `DeviceStorageStatusHelper.request` checks support first. `DeviceFunction.java:1337–1372` does not enable `f16485E0` for `Lcd5Wifi` or `Lcd5Wifi_5G`. The response model includes `Full`. `clearCache` clears app data only.
+- `MqttService` handles `Draw/NeedLocalData`. `DrawingRequest` (`SendLocal`) includes `ImageData`, `ImageFlag`, `Offset` and `TotalLen`; `SendRemote` references `FileId`. Neither send command is in the local JSON list. `Draw/SetInfo`, `Draw/SetSpeedMode`, `Draw/ExitSync` and `Draw/SendByLcdIndex` are listed but untested on the device.
 
-| Команда | Параметры и возможное применение |
-|---|---|
-| `Draw/SetSpeedMode` | `{"Command":"Draw/SetSpeedMode","LcdArray":[0,0,1,0,0],"Speed":100,"ScrollMode":0}` — параметры скорости/прокрутки дизайна. Значения иллюстративные. Не установлено, что меняет скорость уже запущенного PlayGif |
-| `Draw/SetInfo` | Настроить текст и эффекты дизайна: `LcdArray`, `Text`, `TextStartX/Y` (два поля), `TextFrameWidth`, `textFrameHeight`, `TextFont`, `TextSize`, `TextColor`, `TextSpeed`, `TextEffect`, `PicEffect`. Не доказано, что это независимый слой для произвольного GIF |
-| `Draw/SendByLcdIndex` | `LcdIndex` — одно целое. Для Lcd5WifiArch при совпадении MD5 в пределах 20 с приложение повторно назначает дизайн выбранным экранам без файла (`DesignSendModel.java:112–134`). Это не доказательство обязательного второго шага после `/upload` |
-| `Draw/ExitSync` | Выход из синхронизации редактора; также встречается в обработке MQTT. Не считать сбросом декодера |
-| `Draw/UpLoadAndSend`, `Draw/SendRemote` | Путь отправки через сервис. Для SendRemote есть `FileId`, данные автора, имя, выбор LCD и звук; это не URL GIF на LAN |
-| `Draw/LocalEq`, `Draw/EqLocalHttp`, `Draw/NeedEqData` | Данные эквалайзера. EqLocalHttp — multipart с анимацией EQ, NeedEqData — запрос данных в обмене MQTT. Не подмена обычного PlayGif |
-| `Draw/NeedSendDraw`, `Draw/NeedLocalData` | События обмена данными рисунка, не команды «покажи этот файл» |
+### Android editor commands — APK only
 
-Источники: `http/request/draw/*`, `view/fragment/designNew/model/DesignSendModel.java:68,283,457,503`, `http/mqtt/MqttService.java`. Список `DeviceAndServerCmd` в `HttpCommand.java:686` также включает управление звуком, будильниками, ночным предпросмотром, альбомами, микшером и плейлистами других моделей. Не переносить поддержку на HW402 по одному имени.
+| Command | Parameters and possible use |
+| --- | --- |
+| `Draw/SetSpeedMode` | `{"Command":"Draw/SetSpeedMode","LcdArray":[0,0,1,0,0],"Speed":100,"ScrollMode":0}` illustrates design speed and scrolling. Effects on an active `PlayGif` are unknown. |
+| `Draw/SetInfo` | Text and effects: `LcdArray`, `Text`, `TextStartX`, `TextStartY`, `TextFrameWidth`, `textFrameHeight`, `TextFont`, `TextSize`, `TextColor`, `TextSpeed`, `TextEffect`, `PicEffect`. Not confirmed as a separate layer over arbitrary GIFs. |
+| `Draw/SendByLcdIndex` | Integer `LcdIndex`. For `Lcd5WifiArch`, a matching MD5 within 20 seconds lets the app reassign a design without sending the file again (`DesignSendModel.java:112–134`). This does not establish a required second step after `/upload`. |
+| `Draw/ExitSync` | Leaves editor sync; also handled in MQTT. Not a confirmed decoder reset. |
+| `Draw/UpLoadAndSend`, `Draw/SendRemote` | Service delivery. `SendRemote` carries `FileId`, author information, name, LCD selection and sound rather than a LAN GIF URL. |
+| `Draw/LocalEq`, `Draw/EqLocalHttp`, `Draw/NeedEqData` | Equalizer data. `EqLocalHttp` uploads multipart EQ animation; `NeedEqData` requests data over MQTT. Neither replaces `PlayGif`. |
+| `Draw/NeedSendDraw`, `Draw/NeedLocalData` | Drawing transfer events rather than file display commands. |
 
-## Чтение на HW402 через очередь
+Sources: `http/request/draw/*`, `view/fragment/designNew/model/DesignSendModel.java:68,283,457,503` and `http/mqtt/MqttService.java`. `DeviceAndServerCmd` in `HttpCommand.java:686` also lists audio, alarm, night preview, album, mixer and playlist controls for other models. A command name alone does not establish HW402 support.
 
-С базовыми полями Command, DeviceId, LocalToken получили код 0 и данные: Channel/GetClockInfo (Brightness, ClockId, LcdIndex), Channel/GetOnOffScreen (OnOff), Channel/GetEqPosition (EqPosition, LcdIndex, LcdIndependence), Tools/GetTimer (Minute, Second, Status), Tools/GetStopWatch (Status), Tools/GetScoreBoard (BlueScore, RedScore), Tools/GetNoiseStatus (NoiseStatus). Device/GetStorageStatus и Channel/GetAmbientLight вернули код 1.
+## Queued reads on HW402
 
-Для вызова достаточно подставить имя в `Command` базового пакета. Пример ответа без служебных полей: `{"ReturnCode":0,"Brightness":29,"ClockId":182,"LcdIndex":0}`. ClockId — не подтверждение видимого содержимого. `GetOnOffScreen` вернул 1; `GetEqPosition` — 0 и LcdIndependence 1007519 (смысл числа неизвестен). `GetTimer`: 1:00, статус 0; `GetScoreBoard`: 0:0; `GetNoiseStatus` и `GetStopWatch`: статус 2, расшифровка не проверена. Не использовать Tools/Get* для фонового мониторинга, пока не исключено переключение общего режима.
+With `Command`, `DeviceId` and `LocalToken` in the base packet, the following returned code 0 and data:
 
-`Device/GetClockInfo`, `Channel/GetConfig`, `Channel/GetAllConf` возвращали лишь служебные поля. На локальные пробы `Device/GetFileVersion`, `Device/GetUpdateInfo`, `Channel/Get5LcdInfo`, `Channel/Get5LcdInfoV2`, `Channel/GetAll`, `Device/GetStorageStatus` ответ был `1 / Only accept JSON parameters` даже при валидном JSON. Это отказ конкретному запросу, а не диагностика синтаксиса. Версия прошивки неизвестна; 402 — аппаратная ревизия.
+| Command | Fields and sample readings |
+| --- | --- |
+| `Channel/GetClockInfo` | `{"ReturnCode":0,"Brightness":29,"ClockId":182,"LcdIndex":0}` without service fields. `ClockId` does not confirm visible content. |
+| `Channel/GetOnOffScreen` | `OnOff`: 1 |
+| `Channel/GetEqPosition` | `EqPosition`: 0, `LcdIndex`, `LcdIndependence`: 1007519 (meaning unknown) |
+| `Tools/GetTimer` | `Minute`, `Second`, `Status`: 1:00, status 0 |
+| `Tools/GetStopWatch` | `Status`: 2, meaning unverified |
+| `Tools/GetScoreBoard` | `BlueScore`, `RedScore`: 0:0 |
+| `Tools/GetNoiseStatus` | `NoiseStatus`: 2, meaning unverified |
 
-## Передача целого файла
+Avoid background `Tools/Get*` polling until shared-mode changes have been ruled out. `Device/GetStorageStatus` and `Channel/GetAmbientLight` returned code 1. `Device/GetClockInfo`, `Channel/GetConfig` and `Channel/GetAllConf` returned only service fields.
 
-`OkHttpUtils.java:303`, `BaseParams.java:254`, `DesignSendModel.java:295–366`. POST `:9000/upload`, multipart/form-data. Первая часть `json` — строка JSON. Следующая часть имеет name и filename, совпадающие с FileName. Android задаёт части файла Content-Type multipart/form-data. Возможны дополнительные части для аватара и звука. `M3/F.java:405`: LcdIndex — массив выбора пяти экранов.
+Local requests for `Device/GetFileVersion`, `Device/GetUpdateInfo`, `Channel/Get5LcdInfo`, `Channel/Get5LcdInfoV2`, `Channel/GetAll` and `Device/GetStorageStatus` returned `1 / Only accept JSON parameters` even with valid JSON. This indicates rejection of that request, not necessarily a syntax error.
 
-Пример содержимого части `json` (условные ID; имена файлов приложение собирает из ID пользователя и текущего времени в мс, Flag берёт из счётчика пакетов):
+## Whole-file upload
+
+`OkHttpUtils.java:303`, `BaseParams.java:254` and `DesignSendModel.java:295–366` show `POST :9000/upload` using `multipart/form-data`. The first part, `json`, is a JSON string. The next part's name and filename both match `FileName`. Android sets the file part's content type to `multipart/form-data`. Optional parts include an avatar and sound. `M3/F.java:405` defines `LcdIndex` as a five-screen selection array.
+
+Example `json` part with placeholder IDs. The app builds filenames from the user ID and current time in milliseconds and takes `Flag` from a packet counter.
 
 ```json
 {"Command":"Draw/PixelLocalHttp","DeviceId":123,"LocalToken":456,"AuthorId":0,"Flag":1,"FileName":"image-0-1700000000000","HeadFileName":"head-0-1700000000000","HeadFileId":"","NickName":"Local","ImageName":"POST","LcdIndex":[0,0,1,0,0]}
 ```
 
-После JSON — файл `name="image-0-1700000000000"; filename="image-0-1700000000000"`, сырые байты без Base64. В опыте один файл без аватара и звука. **Отображение не удалось**: HTTP 200, ReturnCode 0, 42 мс для 7558 байт, но надпись POST не появилась. Видели время, Stop watch, пустой центр, 00 и 00. Перед загрузкой выполнялись Tools/Get*, включая GetStopWatch. Какая операция включила секундомер, неизвестно.
+The next part is `name="image-0-1700000000000"; filename="image-0-1700000000000"` with raw bytes, not base64. The first test used one file without an avatar or sound. **Display failed:** HTTP 200, ReturnCode 0 in 42 ms for 7,558 bytes, but POST never appeared. The screens showed time, Stop watch, a blank center, 00 and 00. Earlier `Tools/Get*` requests included `GetStopWatch`. Which operation activated the stopwatch is unknown.
 
-Ошибка первого опыта: для типа 31 отправлен заголовок `1f 02 01 f4 80 80`. Последние два байта неверны! Для 128×128 нужны `08 08`. Не делать вывод о совместимости по этому опыту.
+That first type 31 test used an incorrect header, `1f 02 01 f4 80 80`. For 128×128 the last two bytes must be `08 08`. The first test cannot establish compatibility.
 
-### Ограничения Android-редактора для 128×128
+### Android editor limits for 128×128
 
-Для обычной анимации максимум 92 кадра: `view/fragment/designNew/DesignGridView.java` → шестой аргумент `PixelMainView.K1` → `BaseGridView.getMaxFrameCnt`. В режиме JADX simple потерян переход после присвоения 92; в fallback виден `goto L79`. Независимая проверка: `DesignOnclick.java:117–124,1169–1176` — для обеих сторон ≥64 выбирается 92. Интервал в редакторе 40–1000 мс (`Constant.java:326–327`, `DesignBase.java:167,235,350–353`, `DesignOnclick.java:584`, `PixelBean.java:300–306`). Расчёт: 92 × 40 мс = 3,68 с при 25 FPS, 92 × 1000 мс = 92 с при 1 FPS. Это ориентиры редактора, а не установленные пределы прошивки или PlayGif.
+The ordinary animation editor caps sequences at 92 frames. Trace `view/fragment/designNew/DesignGridView.java` through the sixth argument of `PixelMainView.K1` to `BaseGridView.getMaxFrameCnt`. JADX simple mode omits a jump after assigning 92; fallback shows `goto L79`. `DesignOnclick.java:117–124,1169–1176` independently selects 92 when both sides are at least 64.
 
-### Проверенные последовательности JPEG (тип 31)
+Editor intervals range from 40 to 1,000 ms (`Constant.java:326–327`, `DesignBase.java:167,235,350–353`, `DesignOnclick.java:584`, `PixelBean.java:300–306`). At 92 frames this gives 3.68 seconds at 25 FPS or 92 seconds at 1 FPS. These are editor settings, not established firmware or `PlayGif` limits.
 
-| Содержимое | Кадры × заданная задержка | Наблюдение на HW402 |
-|---|---|---|
-| Счётчик | 45 и 92 × 1000 мс | Видно последнее число; повтор цикла отдельно не проверялся |
-| Счётчик | 92 × 40 мс | Воспроизводится быстрее, чем при 1000 мс |
-| Счётчик | 91 × 55 мс и 125 × 40 мс | Оба варианта воспроизводятся, расчётный цикл около 5 с |
-| Календарь Newton, JPEG quality 70 | 125 × 40 мс, 593840 байт | Визуально плавнее, чем при задержках 96 и 160 мс |
+### Verified JPEG sequences (type 31)
 
-125 кадров — самая длинная успешно воспроизведённая последовательность в этой серии тестов, а не предел прошивки. Фактическую частоту и пропуски кадров не измеряли.
+| Content | Frames × requested delay | Observed on HW402 |
+| --- | --- | --- |
+| Counter | 45 and 92 × 1,000 ms | Final number visible; looping not checked separately |
+| Counter | 92 × 40 ms | Faster than at 1,000 ms |
+| Counter | 91 × 55 ms and 125 × 40 ms | Both played; calculated duration about five seconds |
+| Newton calendar, JPEG quality 70 | 125 × 40 ms, 593,840 bytes | Visually smoother than 96 and 160 ms delays |
 
-### Длительность типа 31: инцидент при 165 кадрах
+125 frames was the longest successful sequence in this series, not an established firmware maximum. Actual frame rate and frame drops were not measured.
 
-Пользователь подтвердил мигание всех трёх двухкадровых циклов (500 мс/кадр, 1 с/цикл). Затем на экран 2 отправлен счётчик 001–165, JPEG quality 70, тип 31, 30 мс/кадр, 4,95 с, 165037 байт. HTTP 200 / код 0 за 215 мс. Все экраны моргнули, устройство показало переподключение. Через 5 с после ответа соединение для следующего запроса отклонено (ECONNREFUSED), очередь остановилась. Ни один файл на 255 кадров не передан. Первый GetClockInfo вернул код 1 после 9,59 с ожидания, через ~28 с после загрузки успешный GetClockInfo за 75 мс с совпадением DeviceId. Причина и факт полной перезагрузки не установлены. Не считать 165 кадров пределом и не повторять автоматически. Проверять отдельно число кадров, размер и интервал; для длительности сначала менять только задержку на коротком наборе кадров.
+### Type 31 incident at 165 frames
 
-После возврата локального API экраны продолжали показывать подключение к Wi-Fi. `Channel/SetClockSelectId` с текущим ClockId 182 вернул код 0, но восстановление изображения этой командой не подтверждено. Пользователь отключил питание, подождал и включил часы снова. Нормальная загрузка подтверждена после этого ручного перезапуска. Неизвестно, перезагружалось ли устройство самостоятельно в момент сбоя.
+All three two-frame loops visibly alternated at 500 ms per frame. A subsequent counter on screen two used 165 frames, quality 70, 30 ms per frame, 4.95 seconds and 165,037 bytes. HTTP 200 and code 0 arrived in 215 ms. All screens flashed and the device showed reconnection. Five seconds later the next connection failed with `ECONNREFUSED` and the queue stopped. No 255-frame file was sent.
 
-### Бинарный файл: как сохранить GIF без перекодирования
+The first `GetClockInfo` returned code 1 after 9.59 seconds. About 28 seconds after upload, `GetClockInfo` succeeded in 75 ms with a matching `DeviceId`. Neither the cause nor a full reboot was established. Do not treat 165 frames as a limit or retry automatically. Isolate frame count, size and interval. For duration tests, vary only the delay on a short sequence first.
 
-Тест типа 43 на HW402: маска `[0,0,1,0,0]`, Flag 2, ImageName GIF43, заголовок `2b 02 01 f4 08 08 00 00 00 00 00 00 04 d3`, GIF89a 1235 байт, всего 1249. Ожидались два кадра по 500 мс: «43» меняет цвет с голубого на оранжевый, белая полоска снизу перемещается. `/upload` ответил за 37 мс, код 0. Перед отправкой только GetClockInfo, без Tools/* в этой серии. Пользователь увидел вращающийся Loading. Длительность и итог неизвестны; не путать с застывшим индикатором. В запросе указан HeadFileName без соответствующей части файла, влияние неизвестно.
+The screens still showed Wi-Fi connection after the local API returned. `Channel/SetClockSelectId` with the current `ClockId` 182 returned code 0 without confirmed image recovery. Normal startup was confirmed after a manual power cycle.
 
-Уточнение наблюдателя: Loading появился **только на третьем экране** и продолжал вращаться при повторной проверке. Это подтверждает выбор панели, но не декодирование типа 43.
+### Preserving GIF bytes without re-encoding
 
-Повтор через 6 мин 16 с: тот же рисунок и контейнер 1249 байт, без `HeadFileName`, `HeadFileId` остался пустой строкой, новое имя основного файла, Flag 3. HTTP 200, ReturnCode 0 за 57 мс. По наблюдению пользователя остался Loading.
+The HW402 type 43 test used mask `[0,0,1,0,0]`, Flag 2, ImageName GIF43, header `2b 02 01 f4 08 08 00 00 00 00 00 00 04 d3` and a 1,235-byte GIF89a, totaling 1,249 bytes. Expected: two 500 ms frames with “43” alternating between cyan and orange and a moving white bar. Only `GetClockInfo` preceded the upload. No `Tools/*` commands were used.
 
-Затем на ту же панель в состоянии Loading отправлен тип 31, `1f 02 01 f4 08 08`, Flag 4, ImageName JPEG31, без `HeadFileName`, 5736 байт. HTTP 200, ReturnCode 0 за 30 мс. Пользователь увидел «31» вместо Loading без перезагрузки. Подтверждён вывод изображения, смена цвета и движение белой полоски пока не подтверждены.
+`/upload` returned code 0 in 37 ms. A rotating Loading indicator appeared **only on screen three** and was still moving on recheck. This confirmed panel selection, not decoding. `HeadFileName` was present without a matching part. A repeat 6 minutes 16 seconds later omitted `HeadFileName`, kept `HeadFileId` empty and used a new filename and Flag 3. HTTP 200 and code 0 arrived in 57 ms. Loading remained.
 
-Для рассматриваемых прямоугольных форматов заголовок: `тип:u8 | число кадров:u8 | Speed:u16 BE | строки блоков:u8 | столбцы блоков:u8`. Блок 16×16, см. `bean/cloud/PixelBean.java:is128` и `W3/c.java:717`. Все длины ниже — байты, uint32 big-endian. Не обрезать счётчик по модулю 256: для 1320 и 1485 кадров в этой схеме нет проверенного представления. Приоритет `Speed` относительно переменных задержек внутри GIF неизвестен.
+The same screen then received type 31, `1f 02 01 f4 08 08`, Flag 4, ImageName JPEG31, no `HeadFileName`, 5,736 bytes. HTTP 200 and code 0 arrived in 30 ms. “31” replaced Loading without a reboot. Color changes and bar motion were not confirmed in that test.
 
-| Тип | Что следует за 6 байтами заголовка | Выбор Android |
-|---|---|---|
-| 43 (`2b`), encodeGif | длина текста, текст, длина GIF, GIF | `W3/c.java:l`, декодер `W3/b.java:977–1003` извлекает GIF и передаёт GIF-библиотеке |
-| 42 (`2a`), ZSTD | длина текста, текст, длина **сжатого** потока, один ZSTD-поток всех кадров | `W3/b.java:y` строки 1905–1913. Распакованный размер вычисляется как строки × столбцы × 768 × число кадров. Не `zstd(файл.gif)` |
-| 41 (`29`), смешанный | длина текста, текст, затем для каждого кадра кодек u8, длина упакованного кадра u32 BE, данные | `W3/b.java:k` строки 1214–1256: 1 — ZSTD, 2 — JPEG. В тесте оба кадра ZSTD |
-| 26 (`1a`) | для каждого кадра длина и результат нативного PixelEncode128, затем необязательный текст с длиной | `W3/c.java:i` |
-| 31 (`1f`) | для каждого кадра длина и JPEG, затем необязательный текст с длиной | `W3/c.java:m`, пример начала `1f 02 01 f4 08 08` |
+### Binary container layout
 
-Проверка `/upload` после успешного вывода «31»: два кадра RGB по 49152 байта, 500 мс, ZSTD level 20, локальная обратная распаковка совпала побайтово. Экран 2 — тип 42, Flag 5, 148 байт, HTTP 200 / код 0 за 24 мс. Экран 4 — тип 41, Flag 6, 184 байта, HTTP 200 / код 0 за 41 мс. Пользователь увидел Loading на обоих экранах. Размеры относятся к простым цифрам на чёрном фоне, без multipart.
+The rectangular formats below use a six-byte header: `type:u8 | frame count:u8 | Speed:u16 BE | block rows:u8 | block columns:u8`. Each block is 16×16; see `bean/cloud/PixelBean.java:is128` and `W3/c.java:717`. Lengths are byte counts stored as big-endian uint32. Never wrap the frame counter modulo 256. No verified representation exists here for 1,320 or 1,485 frames. Precedence between `Speed` and variable GIF delays is unknown.
 
-Контроль из Loading: одинаковые два JPEG «OK» по 500 мс. Экран 2 — тип 31, Flag 7, 6299 байт, HTTP 200 / код 0 за 34 мс, появился «OK». Экран 4 — тип 41, кодек 2 (JPEG), Flag 8, 6305 байт, HTTP 200 / код 0 за 36 мс, остался Loading. На экране 3 по-прежнему «31». Смена кадров пока не подтверждена.
+| Type | After the header | Android implementation |
+| --- | --- | --- |
+| 43 (`2b`), encodeGif | Text length, text, GIF length, GIF | `W3/c.java:l`; `W3/b.java:977–1003` extracts the GIF for the GIF library |
+| 42 (`2a`), ZSTD | Text length, text, **compressed** stream length, one ZSTD stream for all frames | `W3/b.java:y`, lines 1905–1913. Raw size = rows × columns × 768 × frames. Not `zstd(file.gif)`. |
+| 41 (`29`), mixed | Text length, text, then codec u8, packed length u32 BE and data per frame | `W3/b.java:k`, lines 1214–1256: 1 = ZSTD, 2 = JPEG |
+| 26 (`1a`) | Length and native `PixelEncode128` output per frame, then optional length-prefixed text | `W3/c.java:i` |
+| 31 (`1f`) | Length and JPEG per frame, then optional length-prefixed text | `W3/c.java:m`, e.g. `1f 02 01 f4 08 08` |
 
-Для сравнения на одной панели на экран 4 отправлен «OK» в типе 31, Flag 9, 6299 байт, HTTP 200 / код 0 за 40 мс. Пользователь подтвердил: вместо Loading появился «OK». На одной панели одинаковые JPEG дали разные результаты в контейнерах 41 и 31.
+After the successful “31” display, two 49,152-byte RGB frames at 500 ms were compressed with ZSTD level 20 and verified by local byte-for-byte decompression. The following tests all returned HTTP 200 and code 0. Sizes exclude multipart overhead. The ZSTD tests used simple digits on black. The JPEG controls used identical two-frame “OK” images at 500 ms.
 
-В типах 41/42/43 при отсутствии текста **оставить четыре нулевых байта** длины. Для типа 43 без текста начало GIF на смещении 14. Упаковка в Node.js, без сетевого вызова (метаданные взять из проверенного декодером GIF 128×128):
+| Screen | Type | Flag | Bytes | Response | Observed |
+| --- | --- | --- | ---: | ---: | --- |
+| 2 | 42 ZSTD | 5 | 148 | 24 ms | Loading |
+| 4 | 41 ZSTD | 6 | 184 | 41 ms | Loading |
+| 2 | 31 JPEG | 7 | 6,299 | 34 ms | OK |
+| 4 | 41 JPEG, codec 2 | 8 | 6,305 | 36 ms | Loading |
+| 4 | 31 JPEG | 9 | 6,299 | 40 ms | OK |
+
+The same JPEGs produced different results on screen four in containers 41 and 31. Screen three retained “31”. Frame transitions were not confirmed in these controls.
+
+Types 41, 42 and 43 require **four zero bytes for the text length** when text is absent. A text-free type 43 GIF starts at offset 14. This Node.js example wraps a decoder-verified 128×128 GIF locally, without network access:
 
 ```js
 function wrapGif128(gif, frames, speed) {
@@ -171,12 +193,12 @@ function wrapGif128(gif, frames, speed) {
     throw new RangeError('Metadata does not fit the header');
   const h = Buffer.alloc(14);
   h[0] = 43; h[1] = frames; h.writeUInt16BE(speed, 2);
-  h[4] = h[5] = 8; // h[6..9] = 0, нет текста
+  h[4] = h[5] = 8; // h[6..9] = 0, no text
   h.writeUInt32BE(gif.length, 10);
   return Buffer.concat([h, gif]);
 }
 ```
 
-Это реконструкция оболочки. Сам APK создаёт GIF из пикселей через `M3/AbstractC0549h.java:i → gifEncode`. Замена на уже готовый GIF сохраняет байты, но не гарантирует, что прошивка примет его. Отдельно проверять: (1) что на выходе с позиции 14 исходный файл, (2) ответ `/upload`, (3) появление и движение именно нового рисунка. Не смешивать с Tools/* в одном опыте.
+This reconstructs the wrapper. The APK creates GIFs from pixels via `M3/AbstractC0549h.java:i → gifEncode`. Substituting a ready-made GIF preserves its bytes but does not guarantee firmware acceptance. Check separately that the bytes from offset 14 match the original, that `/upload` responds and that the new artwork appears and moves. Keep `Tools/*` out of the same experiment.
 
-**Почему не считать 600 КиБ лимитом часов:** `PixelBean.pixelForLocalHttp → W3/c.java:F,d` для обычного 128×128 выбирает 26, а при размере больше 614400 байт пробует 31 с подбором качества. Другая ветка `j` может перейти с 42 на 43 при 1048576 байтах или по флагу. Это решения кодировщика приложения для разных профилей, не ограничения `Device/PlayGif`. В профилях Lcd5Wifi и Lcd5Wifi_5G не найдено включения `f16490H`, направляющего обычный рисунок на ветку `j`. Для HW402 типы 42/43 остаются экспериментальными.
+**Why 600 KiB is not a confirmed device limit:** `PixelBean.pixelForLocalHttp → W3/c.java:F,d` chooses type 26 for ordinary 128×128 content and tries type 31 with quality adjustment above 614,400 bytes. A separate branch `j` can switch from 42 to 43 at 1,048,576 bytes or via a flag. These are app encoder choices for different profiles, not `Device/PlayGif` limits. Neither `Lcd5Wifi` nor `Lcd5Wifi_5G` was found to enable `f16490H`, which routes ordinary drawings to branch `j`. Types 42 and 43 remain experimental on HW402.

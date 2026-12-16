@@ -383,4 +383,4 @@ only run when needed.
 
 Browse original images and animations, import into a persistent local library, choose a GIF background for native compositions, or use imported frames through the existing plugin SDK. Includes servoom's existing binary/layer decoders inside the same container. See [Gallery and media library](docs/gallery.md).
 
-Настройка виджетов и смены тем: [Панели мониторинга](docs/dashboard.md).
+See [Dashboards](docs/dashboard.md) to configure widgets and theme rotation.

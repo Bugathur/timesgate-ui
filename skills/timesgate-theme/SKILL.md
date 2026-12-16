@@ -1,93 +1,91 @@
 ---
 name: timesgate-theme
-description: Создание, доработка, установка и обновление авторских анимированных тем Divoom Times Gate 2 в timesgate-ui. Используй для задач о дизайне пяти экранов 128×128, сценах на данных, визуальных концептах и GIF-превью. Для обычной смены настроек, подключения часов и управления медиа навык не нужен.
+description: Design, refine, install and update custom animated Divoom Times Gate 2 themes in timesgate-ui. Use for five 128×128 displays, data-driven scenes, visual concepts and GIF previews. Skip for routine settings, device connections and media management.
 ---
 
-# Живые темы Times Gate 2
+# Times Gate 2 live themes
 
-Работай из корня `timesgate-ui`. Сверь текущую ветку и локальные инструкции. Посмотри встроенные темы через `Object.keys(require('./dashboard/renderer').themes)`, состав данных в `public/theme-demo.js`, документацию и тесты.
+Work from the `timesgate-ui` root. Check the current branch and local instructions. Inspect built-in themes with `Object.keys(require('./dashboard/renderer').themes)`, data in `public/theme-demo.js`, documentation and tests.
 
-## Художественный замысел
+## Art direction
 
-Начни с вопроса: «Что в этом мире случится, если изменится конкретное число?» До кода придумай для каждого из пяти виджетов короткую сцену: **поле данных → кто или что действует → что меняется в окружении → где прочитать точное значение**. Для самого сложного виджета набросай два разных решения и выбери то, которое лучше различимо на 128×128. Не навязывай зрителю описание замысла вместо демонстрации.
+Start with this question: “What will happen in this world if a specific number changes?” Before coding, sketch a short scene for each of the five widgets: **data field → actor → change in the environment → where to read the exact value**. Sketch two alternatives for the most difficult widget and choose the one that reads better at 128×128. Show the result rather than relying on a description.
 
-Примеры связи данных с анимацией — **Cirrus** и **Sunbreak**. Изучи `hybrid/cirrus/field.js`, `hybrid/cirrus-live.js`, `hybrid/sunbreak/cast.js`, `hybrid/sunbreak/scene.js` и шейдеры из `themes/`. Бери принцип, а не сюжет:
+Study **Cirrus** and **Sunbreak** in `hybrid/cirrus/field.js`, `hybrid/cirrus-live.js`, `hybrid/sunbreak/cast.js`, `hybrid/sunbreak/scene.js` and the shaders in `themes/`. Borrow principles, not plots:
 
-- **Данные как материал.** В Cirrus буквы задают плотность пара, длина каждой тучи следует своей метрике, число находится у её края. Придумай, из чего состоят знаки в твоём мире, как на них действуют свет, ветер, вода или механика. Очертания цифр и единицы должны сохраняться в движении.
-- **Данные как поведение.** В Sunbreak кот печатает, просит внимания, засыпает или поднимает флаги; у спасателя появляется задача, когда падает сайт. Придумай собственные глаголы и последствия. Персонажи необязательны: парус может наполняться ветром, отбрасывать тень, тянуть лодку и оставлять след.
-- **Один мир, пять композиций.** Например, в Sunbreak история становится цепочкой буйков, прогресс встречи — маршрутом круга, загрузка — высотой змеев и башен. Для новой темы найди другие носители. Не повторяй котов, море или табличную сетку по умолчанию. Если после замены фона интерфейс без изменений подходит любой другой теме, пересобери связь предметов и данных.
+- **Data as material.** In Cirrus, letters set vapor density. Each cloud's length follows its own metric and the value sits at its edge. Decide what your glyphs are made of and how light, wind, water or mechanical forces affect them. Preserve digit shapes and units in motion.
+- **Data as behavior.** In Sunbreak a cat types, asks for attention, sleeps or raises flags. A site outage gives the lifeguard a task. Invent actions and consequences. Characters are optional: wind can fill a sail, pull a boat, cast a shadow and leave a wake.
+- **One world, five compositions.** Sunbreak turns history into a chain of buoys, meeting progress into a float's route, and load into kite and tower heights. Invent distinct ways to carry data in each new theme. If any background would work with the same interface, rethink the relationship between objects and information.
 
-Сначала зафиксируй информационную задачу каждого виджета. Что зритель должен понять за секунду, какие точные значения прочитать и какие состояния различить? Сохрани эти сведения, их достоверность и читаемость. Выбирай способ показа свободно. У серии нет обязательного общего мотива, сетки, палитры, ракурса, масштаба, шрифта или положения чисел. Референсы передают пожелания владельца и не задают шаблон.
+Define what viewers must understand in one second, which values they must read and which states they must distinguish. Preserve the information, accuracy and legibility. Themes need not share a motif, grid, angle, palette, font, scale or number placement.
 
-Различай серию самостоятельных тем и пять виджетов внутри одной темы. Для серии придумай каждой теме собственную визуальную логику и характер движения. Сравни эскизы с каталогом и друг с другом на одном и том же виджете. Мысленно убери цвет и замени персонажей простыми силуэтами. Если остались одинаковая раскладка и одинаковое движение, пересобери композицию и действие. Повтори сравнение по готовым GIF на всех виджетах.
+Distinguish a collection of separate themes from the five widgets within one theme. Give each theme its own visual logic and motion. Compare sketches against the catalog and each other on the same widget. Imagine removing color and replacing characters with silhouettes. If the layout and motion still match, change the composition and action. Repeat with the encoded GIFs for all five widgets.
 
-## Событие в кадре
+## Events and motion
 
-Для каждой анимированной сцены опиши короткую цепочку «данные → событие → видимое последствие». Покажи исходное состояние, развитие действия, его результат и естественный переход к следующему циклу. Пусть зритель сможет пересказать, что произошло и что изменилось бы при других данных. Сравни два состояния при одной фазе. Проверяй, что разницу видно даже без чтения чисел.
+For each scene, define **data → event → visible consequence**. Show the starting state, action, result and a natural transition back. Viewers should be able to describe what happened and how different inputs would change it. Compare two states at the same phase. Make the difference visible even with the numbers hidden.
 
-Свободно выбирай выразительные средства, включая изменения пространства, света, поведения персонажей, формы самих цифр или абстрактной графики. В пейзаже глубину могут передавать перекрытия и движение планов. Пульсация, покачивание и частицы сами по себе не заменяют событие. Не возвращай выведенные из каталога сцены под новыми именами.
+Events can affect material, lighting, space, glyphs or abstract geometry. Use overlapping layers and parallax for depth. Pulsing, bobbing and particles alone do not constitute an event. Avoid reviving retired themes under new names.
 
-## Движение и масштаб
+Check on black at 128×128 from a viewing distance of 1–2 m. Aim for a main shape covering 25–70% of the area and motion of roughly 8–15 pixels or more where appropriate. Smaller movements need clear changes in posture or silhouette. Prioritize large, contrasting digits. Show the first, most expressive and final phases.
 
-Проверяй на чёрном фоне в 128×128, представляя дистанцию 1–2 м. Ориентир для ведущей формы — 25–70% площади, размах движения порядка 8–15 пикселей или больше, когда это уместно. При малом перемещении добейся заметной смены позы или силуэта. Крупные контрастные цифры имеют приоритет. Покажи владельцу, что происходит в первой, самой выразительной и завершающей фазах.
+Stagger reactions across parts. Consider anticipation, action, inertia, recovery, contact, overlap and shadows. Keep subtle motion even at zero load or when all sites are green. Distinguish waiting, errors and missing data from normal operation. Avoid strobing, loop jumps, text jitter and blinking colons. Check legibility at extreme poses and with animation disabled.
 
-Анимируй части объекта с разным временем реакции. Продумай подготовку, действие, инерцию и возврат. Используй периодическую фазу, плавное ускорение, опору, перекрытия и тени. Оставь спокойную вторичную жизнь даже при нулевой нагрузке и всех зелёных сайтах. Ожидание, ошибки и отсутствие данных должны отличаться от обычной работы. Блики и искры годятся как акценты. Исключи стробоскоп, скачки на шве, дрожание текста и мигание двоеточия. Проверь читаемость в крайних позах и при выключенной анимации.
+Use a periodic phase, never randomness or system time inside drawing code. Keep animation speed independent of page duration, page count and polling. Kinetic loops last five seconds; the original motion scenes last twelve. A 15-second resource page fits three five-second cycles. Test one and three hosts plus GitHub day and week pages at 20 seconds each in GIF mode.
 
-## Пять самостоятельных композиций
+## Five independent compositions
 
-Сохраняй смысл и состав входных данных. Проектируй каждую комбинацию для полноценного показа на любом физическом экране.
+Keep the input model and meaning intact. Every combination should work on any physical screen.
 
-| Виджет | Что обязательно различить |
+| Widget | Required information |
 | --- | --- |
-| `uptime` | До 5 подписей, текущий статус и история 14 проверок на сайт. Последняя справа или снизу. Зелёный, жёлтый, красный, серый. Проверь короткую историю, пустой список и все зелёные статусы. |
-| `paseo` | До трёх именованных хостов. Имя визуально связано с четырьмя числами в один ряд: работают / вопрос / завершили работу / ошибки (голубой / жёлтый / зелёный / красный). Все счётчики видны одновременно, включая трёхзначные. Без 2×2, RUN и NEW. Индивидуальность привязывай к имени, не к номеру строки. |
-| `calendar` | Неподвижные HH:MM с постоянным двоеточием, дата и следующее событие. Для встречи — до начала или до конца, интервал, заголовок, прогресс, следующее событие и остаток дня. Различай предупреждение, срочность и устаревшие данные. Проверь кириллицу и длинные названия. |
-| `host-resources` | Особенно смело меняй геометрию. Имя хоста, пять точных измерений, альтернативные ключи, ° для температуры, % для долей. DISK означает занятое место. При 90 и выше выдели критическое состояние. Отличай 0 от отсутствия значения. |
-| `github-activity` | День и неделя, созданные и влитые PR, сравнение каждого со своим прошлым периодом, рост / спад / равенство и свежесть. Не выдавай сбой API за нулевую активность. |
+| `uptime` | Up to five labels, current state and 14 checks per site. Newest on the right or bottom. Green, yellow, red and gray. Test short history, empty lists and all green. |
+| `paseo` | Up to three named hosts. Align each name with four counters in one row: working, question, completed, errors (blue, yellow, green, red). Show all values simultaneously, including three-digit counts. Avoid 2×2 layouts and RUN/NEW labels. Tie visual identity to host name, not row index. |
+| `calendar` | Stable HH:MM and colon, date and next event. For meetings, show time to start or end, range, title, progress, next event and remaining events today. Distinguish warning, urgent and stale states. Test long titles and Cyrillic. |
+| `host-resources` | Host name and five exact readings. Support alternate keys, ° for temperatures and % for fractions. DISK means space used. Highlight critical values at 90 and above. Distinguish zero from missing data. Experiment with geometry. |
+| `github-activity` | Day and rolling week, created and merged PRs, comparison of each metric with its previous period, increase/decrease/tie and freshness. Never show an API failure as zero activity. |
 
-### Художественная проверка перед показом
+## Visual review
 
-1. Сравни кадры при одной фазе. Для ресурсов сохрани одинаковый максимум, поменяй местами низкую и высокую нагрузки: должны измениться именно соответствующие объекты. Для GitHub независимо измени созданные и влитые PR. `power` и `alarm` подходят для общей погоды, но не заменяют отдельных показателей.
-2. Для Paseo проверь каждый хост отдельно. Приоритет: ошибка → активно зовёт; работа → занят, при одновременном вопросе есть дополнительный жёлтый сигнал; только вопрос или вопрос с зелёными → просит внимания; только завершённые или четыре нуля → отдыхает. Отсутствие связи отличается от отдыха. Проверь `[4,1,3,2]`, `[2,1,0,0]`, `[0,1,2,0]`, `[0,0,6,0]`, нули, `OFFLINE`, `PASEO OFF` и перестановку хостов.
-3. Мысленно закрой числа: видно ли, что произошло и с кем? Затем останови движение: можно ли мгновенно соотнести имя, число и единицу? Посмотри реальные кадры после GIF-кодирования на пике действия и у шва. Не принимай за результат успешную компиляцию или 50 одинаковых кадров.
-4. В Paseo начинай показ с анимированной ленты пяти экранов через абсолютный путь `![Тема](/tmp/.../five.gif)`. Покажи рядом контрастные состояния и отдельно ключевые 128×128. Различай демоданные и фактические данные. Одобрение одного экрана не означает одобрения всего набора; при установке сверяй именно показанные версии всех пяти экранов.
+1. Compare frames at the same phase. Keep peak load constant while swapping high and low resource readings. The corresponding objects should change. Vary created and merged PRs independently. `power` and `alarm` can influence the overall scene but cannot replace individual metrics.
+2. Check each Paseo host independently. An error calls for attention first. Active agents work, with an extra yellow signal for simultaneous questions. A question alone or with completed tasks asks for attention. Completed tasks alone or all zeros mean rest. Keep missing connections distinct from rest. Test `[4,1,3,2]`, `[2,1,0,0]`, `[0,1,2,0]`, `[0,0,6,0]`, zeros, `OFFLINE`, `PASEO OFF` and reordered hosts.
+3. Hide the digits mentally. Can you tell what happened and to whom? Pause motion and match each object to its number and unit. Inspect actual decoded GIF frames at peak motion and around the loop seam. Successful compilation or repeated identical frames do not establish animation quality.
+4. In Paseo, show the animated five-screen strip first using an absolute path, for example `![Theme](/tmp/.../five.gif)`. Include contrasting states and key 128×128 details. Label demo and live data accurately. Approval of one screen does not imply approval of the entire set. Install the exact versions shown.
 
-## От прототипа до часов
+## From prototype to device
 
-1. Для запроса на концепты сначала подготовь работающий локальный прототип и настоящие зацикленные GIF на демоданных. Можно использовать временную копию модулей отрисовки и зависимости проекта. Для серии покажи сильнейшее сочетание каждой темы, распредели показ по разным виджетам. Для одной темы покажи ленту из пяти экранов, отдельные 128×128 и при необходимости ключевые состояния. Если пользователь просит согласовать концепты, остановись на этом этапе. При прямом запросе на реализацию продолжай в согласованном объёме.
-2. Прочитай docs/theme-packages.md. Если для замысла нужны свет, глубина, многослойная графика, спрайты или авторская типографика, предпочитай гибридный пакет v2. Для v1 используй manifest.json и renderer.js по образцам из themes/. Начинай проектирование с чистого холста. По умолчанию используй full и sample() для всех пяти виджетов. Общую раскладку выбирай только там, где она сама поддерживает замысел. Сравни один и тот же виджет в разных темах до приёмки. Проверяй форму входных данных в public/theme-demo.js. Используй уникальный id и имя. Для локального предпросмотра вместо имени темы передай скрипту путь к каталогу пакета. Для установки см. «Загрузка на контроллер». Следующий абзац относится только к разработке встроенных сцен или проектам без поддержки пакетов.
+1. For concepts, build a working local prototype with looping GIFs and demo data first. A temporary copy of rendering modules and dependencies is fine. For several themes, show each one's strongest combination and vary the widgets. For one theme, show all five together and separately when needed. Stop for review if requested. For a direct implementation request, proceed within scope.
+2. Read [theme packages](../../docs/theme-packages.md). Prefer V2 for lighting, layered artwork, sprites and custom typography. For V1 follow `manifest.json` and `renderer.js` in `themes/`. Start with a blank canvas. Prefer `full` and `sample()` for all five widgets. Use the shared layout only when it supports the concept. Compare against other themes on the same widget. Check `public/theme-demo.js`, choose a unique ID and name and pass the package directory to the preview script.
+3. For built-in scenes or projects without packages, use shared Canvas rendering. Add the scene to `scenes` and its function under the same name in `paint` in `dashboard/kinetic.js`. Check the main `widget`, palette, `bounds` excluding labels, font, light backgrounds, cropping, `native`, `artOnly` and `panel()`. Review `motion.js`, `styles.js` and `layouts.js` for custom full-screen layouts. Check the edge accent and dominant-color selection in `edge.js`. The registry should populate the catalog automatically.
+4. Preserve shared server/browser rendering, visual-data caching, standalone GIF playback, queuing and recovery. Target at least 33 FPS for GIF animation. Use `dashboard/timeline.js` and render intermediate phases instead of duplicating frames. Do not reduce frame rate or palette because of file size. Measure size, delays and generation time. Offer the largest GIFs for device testing. File timing does not establish physical decoder speed. Do not send per-frame commands or adjust RGB on every frame.
+5. Check loop boundaries, state differences, the static first frame, overlaps, exact numbers and complete history. Keep development previews, screenshots, reports, configs and secrets out of Git.
+6. Install and assign themes within the user's requested scope.
 
-Используй общую Canvas-отрисовку. В `dashboard/kinetic.js` укажи сцену в `scenes` и функцию в `paint` по тому же имени. Проверь основной `widget`, палитру, `bounds` области без подписей, шрифт, светлый фон и кадрирование. Проверь `native`, `artOnly` и `panel()`. Создай собственные раскладки, если общая рамка делает тему однообразной. Для отдельной полноэкранной композиции изучи также `motion.js`, `styles.js` и `layouts.js`. В `edge.js` проверь цвет подсветки и существующий выбор доминирующего оттенка. Новая тема должна попадать в каталог из реестра автоматически.
-3. Фаза определяется прошедшим временем. Отделяй период рисунка от длительности страницы и частоты опроса. Сейчас кинетический цикл длится 5 с, другие движущиеся сцены — 12 с. На странице ресурсов 15 с помещаются три пятисекундных цикла. Проверь один и три хоста, день и неделю GitHub по 20 с. Не меняй скорость из-за числа страниц. Для предсказуемого цикла избегай случайности и системного времени внутри отрисовки.
-4. Сохрани общую отрисовку сервера и браузера, кеширование по визуальным данным, автономное воспроизведение GIF, очередь и восстановление. Цель владельца — минимум 33 FPS для анимации. Используй `dashboard/timeline.js`, отрисовывай промежуточные фазы вместо дублирования кадров. Не снижай частоту или палитру из-за размера файла. Измерь размер, задержки и время генерации. Крупнейшие GIF предложи для проверки на часах: частота файла не подтверждает физическую частоту декодера. Не отправляй покадровые команды и не дёргай RGB на каждом кадре.
-5. Проверь циклы и отличия состояний, статический первый кадр, перекрытия, читаемость точных значений и всей истории. Не добавляй в Git демонстрации, скриншоты, отчёты, конфиги и секреты.
-6. Установку и назначение темы на часы выполняй в рамках поручения пользователя.
+## V2 hybrid themes
 
-## Гибридные темы v2
+`manifest.json` (`apiVersion: 2`) and `scene.glsl` define a package. The shader's `vec3 scene(vec2 uv)` uses the `hybrid/common.glsl` prelude. PNG `layers` and the shader are baked into an atlas. Its five states do not know exact host readings. For live data:
 
-Выбирай технику под замысел. `manifest.json` (`apiVersion: 2`) и `scene.glsl` задают пакет. `vec3 scene(vec2 uv)` с прологом `hybrid/common.glsl` и PNG-ленты `layers` запекаются заранее; пяти состояниям атласа неизвестны точные значения хостов. Для живых данных выбери подходящий путь:
+- Use a package `renderer.js` as in `themes/afterglow`. Draw with the restricted V1 language over the atlas. Select widgets with `full`, read the current page with `sample()` rather than `slides`, and draw before and after text. `fjord`, `pelagia` and `umbra` provide built-in fonts.
+- For material masks or complex characters, build a local lab. `node hybrid/cirrus/preview.cjs` demonstrates WebGL and `node hybrid/sunbreak/preview.cjs` shows behavior combinations. The controller uses browserless Canvas. `cirrus` and `sunbreak` are trusted modules, not general-purpose styles. Register new trusted modules in `dashboard/theme-packages.js`, `hybrid/player.js` and the browser bundle in `dashboard/theme-gallery.js`. Check server and gallery and update the controller before installing. Never execute arbitrary package JavaScript.
 
-- Авторский `renderer.js` в пакете (`themes/afterglow`) — ограниченный язык V1 поверх атласа. Через `full` выбирай виджеты, читай `sample()` текущей страницы, а не `slides`, рисуй предметы до и после текста. Стили `fjord`, `pelagia`, `umbra` дают встроенные шрифты. Стандартную раскладку оставляй только там, где она подходит композиции.
-- Для масок материалов или сложной персонажной анимации сделай локальную лабораторию. `node hybrid/cirrus/preview.cjs` показывает эксперимент WebGL, `node hybrid/sunbreak/preview.cjs` — примеры сочетаний поведений. Контроллер использует Canvas без браузера. `cirrus` и `sunbreak` — специальные доверенные модули, не универсальные стили. При новом таком модуле нужны регистрация в `dashboard/theme-packages.js`, `hybrid/player.js`, браузерная сборка `dashboard/theme-gallery.js`, проверка сервера и галереи и обновление контроллера до установки пакета. Не исполняй произвольный JS из пакета. Подробности в `docs/theme-packages.md`.
+Check all widgets at bright phases, including cropping and contrast. Test all five `power`/`alarm` combinations from `hybrid/player.js`. Use the V1 preview script for V2 as well. Chrome and `puppeteer-core` are required for shader preparation. Test the regular GIF with all pages on the device. For the original three-scene lab use `node hybrid/preview.cjs /tmp/tg-light --html`.
 
-Проверь композицию на всех пяти виджетах, особенно контраст в ярких фазах. Учитывай пять сочетаний power и alarm из hybrid/player.js. Собери превью тем же скриптом, что для v1. На хосте нужны Chrome и puppeteer-core. Шейдер рассчитывается при установке, точные числа выводит контроллер. На часах проверь штатный GIF со всеми страницами. Для экспериментов с тремя исходными сценами доступна лаборатория node hybrid/preview.cjs /tmp/tg-light --html.
+## Install on the controller
 
-## Загрузка на контроллер
-
-Из корня `timesgate-ui` на хосте контроллера отправь каталог пакета v1 или v2 одной командой, подставив свой путь.
+From the project root on the controller host:
 
 ```bash
 npm run theme -- install themes/my-theme
 ```
 
-Команда отправляет `{manifest, source}` на `POST /api/themes/install`. Адрес берётся из `TG_BIND_ADDRESS` в окружении или `.env`, порт по умолчанию 47802. Сервер сам пробует отрисовать тему. Ответ `ok: true` означает, что тема сохранена и уже доступна в «Темы». При ошибке исправь рисунок и повтори ту же команду. Так же обновляется существующая тема. Перезапуск не нужен.
+The command sends `{manifest, source}` to `POST /api/themes/install`. The address comes from `TG_BIND_ADDRESS` in the environment or `.env`, default port 47802. The server tests rendering before saving. `ok: true` means the theme is available in **Themes**. Correct errors and retry the same command. Reinstalling updates an existing package without restarting.
 
-## Локальная проверка
+## Local preview
 
-Запускай из корня той копии timesgate-ui, в которой есть нужная тема и установлены зависимости. Передай имя темы и `active`, `idle` или `error`. Для предварительного сравнения можно использовать существующую тему.
+From the checkout containing the theme and installed dependencies, pass a theme name or directory and `active`, `idle` or `error`. Use `Bento Shift` for a built-in example.
 
 ```bash
 node skills/timesgate-theme/scripts/preview.cjs themes/sunbreak active
 ```
 
-Скрипт пишет в новый временный каталог. Штатный кодировщик создаёт пять отдельных GIF со всеми страницами. Лента 640×128 показывает первые страницы за один цикл, без подключения устройства. Смотри реальное движение и замеряй читаемость также на отдельных GIF. Программные метрики не подтверждают визуальное качество.
+The script writes five individual GIFs containing all pages and a 640×128 strip showing the first pages for one cycle to a new temporary directory. It uses the regular encoder without connecting to a device. Check motion and readability in individual GIFs too. Software measurements do not establish visual quality.
