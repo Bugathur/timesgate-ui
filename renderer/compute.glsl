@@ -108,7 +108,8 @@ void main(){
   if(mode==0u){uint k=p.y*256u+p.x;lookup[k]=nearest(k);return;}
   uint i=p.y*128u+p.x,offset=p.z*16384u+i;
   uint c=mode==1u?src[offset]:mode<4u?outrun(int(i),phases[p.z]):mode<6u?matrixRain(int(i),phases[p.z]):bellows(int(i),phases[p.z]);
-  if(mode==2u || mode==4u){dst[offset]=c;return;}
+  // Match egl.cc's output allocation for every scene pair: even = RGBA, odd = indexed.
+  if((mode & 1u)==0u){dst[offset]=c;return;}
   uint k=((c&248u)<<8)|((c>>5)&2016u)|((c>>19)&31u);
   uint j=gl_LocalInvocationIndex;
   indices[j]=lookup[k];
