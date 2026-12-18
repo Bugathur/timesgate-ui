@@ -42,8 +42,8 @@ function overlay(g,name,id,d,t,style=name){
     g.fillText(str,x,Math.round(y+m.actualBoundingBoxAscent*.5),width);
     g.shadowBlur=0;g.shadowOffsetY=0;g.shadowColor='transparent';
   }
-  function label(s,x,y,width=120,c=tint){
-    type(String(s||'').toUpperCase(),x,y,ice?11:10,c,width,ice?1.2:.55);
+  function label(s,x,y,width=120,c=tint,align='center'){
+    type(String(s||'').toUpperCase(),x,y,ice?11:10,c,width,ice?1.2:.55,align);
   }
   function bevel(x,y,w,c){
     for(let i=0;i<4;i++)rect(x+i*3,y-i,2,1,c);
@@ -121,7 +121,7 @@ function overlay(g,name,id,d,t,style=name){
       const step=31+variant%3, y=20+i*step, left=5+variant%5, counterX=70+(variant%5)*3;
       const rowWidth=123-left;
       rect(left-1,y-14,rowWidth,1,tint+'55');
-      label(host,left,y-3,counterX-left-7,agents?.[1]?gold:ink);
+      label(host,left,y-3,counterX-left-7,agents?.[1]?gold:ink,'left');
       if(!agents){type(off||'PASEO OFF',left,y+10,8,grey,counterX-left-7,0,'left');return}
       agents.forEach((v,j)=>type(v,counterX+j*11,y+10,11,colors[j],10,0,'center'));
       if(sea){
